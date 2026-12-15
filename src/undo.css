@@ -135,6 +135,49 @@
   background: #fff;
 }
 
+.compare-mode {
+  position: relative;
+}
+
+.compare-side-nav {
+  position: absolute;
+  z-index: 8;
+  top: 50%;
+  display: grid;
+  width: 46px;
+  height: 58px;
+  padding: 0;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  font-size: 30px;
+  color: var(--muted);
+}
+
+.compare-side-nav:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.compare-side-nav:disabled {
+  cursor: default;
+  opacity: .18;
+}
+
+.compare-side-nav.previous {
+  left: -64px;
+}
+
+.compare-side-nav.next {
+  right: -64px;
+}
+
+@media(max-width: 1000px) {
+  .compare-side-nav.previous { left: 8px; }
+  .compare-side-nav.next { right: 8px; }
+  .compare-side-nav { background: #111a; color: #fff; }
+}
+
 .card,
 .reference-large,
 .reference {
