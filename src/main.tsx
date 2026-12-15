@@ -15,6 +15,12 @@ type Photo = {
   id: string; file: File; url: string; image: HTMLImageElement; width: number; height: number;
   zoom: number; x: number; y: number; rotation: number; selected: boolean; allowGaps?: boolean;
 };
+type StoredPhoto = Omit<Photo,'url'|'image'|'width'|'height'>;
+type StoredSession = {
+  photos: StoredPhoto[]; standaloneReference?: StoredPhoto; reference?: string;
+  ratio: Ratio; custom: {w:number;h:number}; guides: Guide[];
+  guideColor: string; guideOpacity: number;
+};
 
 const ratios: Ratio[] = [
   {label:'1:1',w:1,h:1},{label:'3:4',w:3,h:4},{label:'4:5',w:4,h:5},
@@ -30,6 +36,35 @@ const geometry = (p: Photo, ratio: Ratio) => {
 };
 const clamp = (n:number,a:number,b:number) => Math.min(b,Math.max(a,n));
 const loadGuidePresets=():GuidePreset[]=>{try{return JSON.parse(localStorage.getItem('portrait-guide-presets')||'[]')}catch{return[]}};
+const sessionDb=()=>new Promise<IDBDatabase>((resolve,reject)=>{
+  const request=indexedDB.open('portrait-crop-studio',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('session');
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+});
+const readStoredSession=async()=>{
+  const db=await sessionDb();
+  return new Promise<StoredSession|undefined>((resolve,reject)=>{
+    const request=db.transaction('session').objectStore('session').get('current');
+    request.onsuccess=()=>{db.close();resolve(request.result)};
+    request.onerror=()=>{db.close();reject(request.error)};
+  });
+};
+const writeStoredSession=async(session:StoredSession)=>{
+  const db=await sessionDb();
+  return new Promise<void>((resolve,reject)=>{
+    const transaction=db.transaction('session','readwrite');
+    transaction.objectStore('session').put(session,'current');
+    transaction.oncomplete=()=>{db.close();resolve()};
+    transaction.onerror=()=>{db.close();reject(transaction.error)};
+  });
+};
+const restorePhoto=(stored:StoredPhoto)=>new Promise<Photo>((resolve,reject)=>{
+  const url=URL.createObjectURL(stored.file),image=new Image();
+  image.onload=()=>resolve({...stored,url,image,width:image.naturalWidth,height:image.naturalHeight});
+  image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Image restore failed'))};
+  image.src=url;
+});
 
 function App(){
   const assetBase=import.meta.env.BASE_URL;
@@ -63,6 +98,7 @@ function App(){
   const [autoMessage,setAutoMessage] = React.useState<string>();
   const [autoPreset,setAutoPreset] = React.useState<AutoPreset>('face');
   const [undoCount,setUndoCount] = React.useState(0);
+  const [sessionReady,setSessionReady] = React.useState(false);
   const fileRef=React.useRef<HTMLInputElement>(null);
   const referenceFileRef=React.useRef<HTMLInputElement>(null);
   const selectionAnchor=React.useRef<string|undefined>(undefined);
@@ -128,6 +164,31 @@ function App(){
 
   React.useEffect(()=>()=>photos.forEach(p=>URL.revokeObjectURL(p.url)),[]);
   React.useEffect(()=>{localStorage.setItem('portrait-guide-presets',JSON.stringify(guidePresets))},[guidePresets]);
+  React.useEffect(()=>{
+    let cancelled=false;
+    readStoredSession().then(async stored=>{
+      if(!stored||cancelled)return;
+      const restoredPhotos=await Promise.all(stored.photos.map(restorePhoto));
+      const restoredReference=stored.standaloneReference?await restorePhoto(stored.standaloneReference):undefined;
+      if(cancelled){restoredPhotos.forEach(photo=>URL.revokeObjectURL(photo.url));if(restoredReference)URL.revokeObjectURL(restoredReference.url);return}
+      setPhotos(restoredPhotos);setStandaloneReference(restoredReference);setReference(stored.reference);
+      setRatio(stored.ratio);setCustom(stored.custom);setGuides(stored.guides);
+      setGuideColor(stored.guideColor);setGuideOpacity(stored.guideOpacity);
+      setActivePhoto(restoredPhotos[0]?.id);setAutoMessage('Сессия восстановлена');
+      setTimeout(()=>setAutoMessage(undefined),1800);
+    }).catch(()=>{}).finally(()=>{if(!cancelled)setSessionReady(true)});
+    navigator.storage?.persist?.().catch(()=>{});
+    return()=>{cancelled=true};
+  },[]);
+  React.useEffect(()=>{
+    if(!sessionReady)return;
+    const timer=setTimeout(()=>{
+      const strip=({url:_,image:__,width:___,height:____,...stored}:Photo):StoredPhoto=>stored;
+      writeStoredSession({photos:photos.map(strip),standaloneReference:standaloneReference?strip(standaloneReference):undefined,reference,ratio,custom,guides,guideColor,guideOpacity})
+        .catch(()=>{setAutoMessage('Не удалось сохранить сессию: недостаточно места');setTimeout(()=>setAutoMessage(undefined),3500)});
+    },700);
+    return()=>clearTimeout(timer);
+  },[sessionReady,photos,standaloneReference,reference,ratio,custom,guides,guideColor,guideOpacity]);
   const saveGuidePreset=()=>{
     const name=guidePresetName.trim()||`Пресет ${guidePresets.length+1}`;
     const existing=guidePresets.find(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase());
