@@ -124,6 +124,7 @@ function App(){
   const [undoCount,setUndoCount] = React.useState(0);
   const [sessionReady,setSessionReady] = React.useState(false);
   const [aiBusy,setAiBusy] = React.useState<string>();
+  const [previewPhotoId,setPreviewPhotoId] = React.useState<string>();
   const fileRef=React.useRef<HTMLInputElement>(null);
   const referenceFileRef=React.useRef<HTMLInputElement>(null);
   const projectFileRef=React.useRef<HTMLInputElement>(null);
@@ -165,6 +166,10 @@ function App(){
     window.addEventListener('keydown',onKeyDown);
     return()=>window.removeEventListener('keydown',onKeyDown);
   },[undoLast]);
+  React.useEffect(()=>{
+    const closePreview=(event:KeyboardEvent)=>{if(event.key==='Escape')setPreviewPhotoId(undefined)};
+    window.addEventListener('keydown',closePreview);return()=>window.removeEventListener('keydown',closePreview);
+  },[]);
 
   React.useEffect(()=>{
     const onArrowKey=(event:KeyboardEvent)=>{
@@ -473,6 +478,7 @@ function App(){
   const activeEditableIndex=editablePhotos.findIndex(p=>p.id===activePhoto);
   const shownCompareIndex=activeEditableIndex>=0?activeEditableIndex:clamp(compareIndex,0,Math.max(0,editablePhotos.length-1));
   const comparePhoto=editablePhotos[shownCompareIndex];
+  const previewPhoto=photos.find(photo=>photo.id===previewPhotoId);
   const openCompare=()=>{if(!standaloneReference&&!reference&&photos[0])setReference(photos[0].id);const next=editablePhotos.find(p=>p.id===activePhoto)||editablePhotos[0];if(next){setActivePhoto(next.id);setCompareIndex(editablePhotos.indexOf(next))}setViewMode('compare')};
   const moveCompare=(direction:-1|1)=>{const nextIndex=clamp(shownCompareIndex+direction,0,Math.max(0,editablePhotos.length-1));setCompareIndex(nextIndex);if(editablePhotos[nextIndex])setActivePhoto(editablePhotos[nextIndex].id)};
 
@@ -495,12 +501,12 @@ function App(){
         {viewMode==='grid'&&<div className="section-title"><div><h1>Рабочая область</h1><p>{photos.length?`${photos.length} фотографий · ${selectedCount} выбрано`:'Перетащите фотографии сюда или нажмите «Добавить фото»'}</p></div><div className="selection-actions"><button onClick={()=>setPhotos(ps=>{const select=!ps.every(x=>x.selected);return ps.map(p=>({...p,selected:select}))})}>{photos.length>0&&selectedCount===photos.length?'Снять выбор':'Выбрать все'}</button></div></div>}
         {!photos.length&&<div className="empty" onClick={()=>fileRef.current?.click()}><div>↥</div><h2>Добавьте портреты</h2><p>JPEG, PNG или WebP · файлы обрабатываются только в браузере</p></div>}
         {viewMode==='grid'&&<div className="grid" style={{gridTemplateColumns:`repeat(${columns}, minmax(0,1fr))`}}>
-          {photos.map(p=><PhotoCard key={p.id} p={p} active={p.selected||activePhoto===p.id} setActive={selectPhoto} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} aiFill={expandWithAi} aiBusy={aiBusy===p.id} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/>) }
+          {photos.map(p=><PhotoCard key={p.id} p={p} active={p.selected||activePhoto===p.id} setActive={selectPhoto} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} aiFill={expandWithAi} aiBusy={aiBusy===p.id} openPreview={setPreviewPhotoId} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/>) }
         </div>}
         {viewMode==='compare'&&referencePhoto&&comparePhoto&&<div className="compare-mode" style={{width:`${compareScale}%`}}>
           <button className="compare-side-nav previous" disabled={shownCompareIndex<=0} title="Предыдущая фотография" aria-label="Предыдущая фотография" onClick={()=>moveCompare(-1)}>←</button>
           <div className="compare-column"><div className="compare-label"><b>Эталон</b><span>{referencePhoto.file.name}</span></div><ReferenceView p={referencePhoto} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity}/></div>
-          <div className="compare-column"><div className="compare-label"><b>Редактируемая</b><span>{comparePhoto.file.name}</span></div><PhotoCard key={comparePhoto.id} p={comparePhoto} active setActive={(id)=>setActivePhoto(id)} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} aiFill={expandWithAi} aiBusy={aiBusy===comparePhoto.id} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/></div>
+          <div className="compare-column"><div className="compare-label"><b>Редактируемая</b><span>{comparePhoto.file.name}</span></div><PhotoCard key={comparePhoto.id} p={comparePhoto} active setActive={(id)=>setActivePhoto(id)} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} aiFill={expandWithAi} aiBusy={aiBusy===comparePhoto.id} openPreview={setPreviewPhotoId} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/></div>
           <button className="compare-side-nav next" disabled={shownCompareIndex>=editablePhotos.length-1} title="Следующая фотография" aria-label="Следующая фотография" onClick={()=>moveCompare(1)}>→</button>
         </div>}
         {viewMode==='compare'&&photos.length>=2&&<div className="compare-magnifier"><button title="Уменьшить окна на 1%" onClick={()=>setCompareScale(v=>Math.max(45,v-1))}>−</button><span className="magnifier-icon">⌕</span><input aria-label="Масштаб окон сравнения" type="range" min="45" max="100" step="1" value={compareScale} onChange={e=>setCompareScale(+e.target.value)}/><b>{compareScale}%</b><button title="Увеличить окна на 1%" onClick={()=>setCompareScale(v=>Math.min(100,v+1))}>＋</button></div>}
@@ -513,6 +519,7 @@ function App(){
         <section><h3>Экспорт</h3><label className="check"><input type="radio" checked={exportMode==='max'} onChange={()=>setExportMode('max')}/> Максимум доступного</label><label className="check"><input type="radio" checked={exportMode==='fixed'} onChange={()=>setExportMode('fixed')}/> Фиксированный размер</label>{exportMode==='fixed'&&<div className="row inputs"><input type="number" value={fixed.w} onChange={e=>setFixed({...fixed,w:+e.target.value})}/><span>×</span><input type="number" value={fixed.h} onChange={e=>setFixed({...fixed,h:+e.target.value})}/></div>}<div className="row"><select value={format} onChange={e=>setFormat(e.target.value as typeof format)}><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select><label>Качество {Math.round(quality*100)}%<input type="range" min=".5" max="1" step=".01" value={quality} onChange={e=>setQuality(+e.target.value)}/></label></div><p className="privacy">◉ Оригиналы не покидают устройство</p></section>
       </aside>}
     </div>
+    {previewPhoto&&<div className="preview-modal" role="dialog" aria-modal="true" aria-label={`Просмотр ${previewPhoto.file.name}`} onClick={()=>setPreviewPhotoId(undefined)}><button className="preview-close" title="Закрыть (Esc)" aria-label="Закрыть" onClick={()=>setPreviewPhotoId(undefined)}>×</button><div className="preview-content" style={{width:`min(92vw, ${88*ratio.w/ratio.h}vh)`}} onClick={event=>event.stopPropagation()}><ReferenceView p={previewPhoto} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity}/><div className="preview-name">{previewPhoto.file.name}</div></div></div>}
   </div>
 }
 
@@ -521,8 +528,8 @@ function ReferenceView({p,ratio,guides,showGuides,guideColor,guideOpacity}:{p:Ph
  return <div className="reference-large" style={{aspectRatio:`${ratio.w}/${ratio.h}`}}><img draggable={false} src={p.url} style={{left:`${50+p.x*50}%`,top:`${50+p.y*50}%`,width:`${p.width*scale*100*p.zoom}%`,height:`${p.height*scale*ar*100*p.zoom}%`,transform:`translate(-50%,-50%) rotate(${p.rotation}deg)`}}/>{showGuides&&guides.map(g=><div key={g.id} className={`guide ${g.axis}`} style={{[g.axis==='x'?'left':'top']:`${g.position}%`,background:guideColor,opacity:guideOpacity}}/>)}</div>
 }
 
-type CardProps={p:Photo;active:boolean;setActive:(id:string,modifiers:{ctrl:boolean;shift:boolean})=>void;checkpoint:(force?:boolean)=>void;ratio:Ratio;guides:Guide[];showGuides:boolean;guideColor:string;guideOpacity:number;min:{w:number,h:number};update:(id:string,c:Partial<Photo>)=>void;remove:(id:string)=>void;aiFill:(p:Photo)=>void;aiBusy:boolean;setGuide:(id:string,pos:number)=>void};
-function PhotoCard({p,active,setActive,checkpoint,ratio,guides,showGuides,guideColor,guideOpacity,min,update,remove,aiFill,aiBusy,setGuide}:CardProps){
+type CardProps={p:Photo;active:boolean;setActive:(id:string,modifiers:{ctrl:boolean;shift:boolean})=>void;checkpoint:(force?:boolean)=>void;ratio:Ratio;guides:Guide[];showGuides:boolean;guideColor:string;guideOpacity:number;min:{w:number,h:number};update:(id:string,c:Partial<Photo>)=>void;remove:(id:string)=>void;aiFill:(p:Photo)=>void;aiBusy:boolean;openPreview:(id:string)=>void;setGuide:(id:string,pos:number)=>void};
+function PhotoCard({p,active,setActive,checkpoint,ratio,guides,showGuides,guideColor,guideOpacity,min,update,remove,aiFill,aiBusy,openPreview,setGuide}:CardProps){
  const frame=React.useRef<HTMLDivElement>(null), drag=React.useRef<{x:number;y:number;ox:number;oy:number}|null>(null); const g=geometry(p,ratio); const bad=(g.width < min.w)||(g.height < min.h);
  const d=oriented(p), ar=ratio.w/ratio.h, displayScale=Math.max(1/d.w,(1/ar)/d.h);
  const renderedW=d.w*displayScale*p.zoom, renderedH=d.h*displayScale*ar*p.zoom;
@@ -532,6 +539,7 @@ function PhotoCard({p,active,setActive,checkpoint,ratio,guides,showGuides,guideC
  const onMove=(e:React.PointerEvent)=>{if(!drag.current||!frame.current)return;const r=frame.current.getBoundingClientRect();update(p.id,{x:clamp(drag.current.ox+(e.clientX-drag.current.x)/(r.width/2),p.allowGaps?-2:-maxX,p.allowGaps?2:maxX),y:clamp(drag.current.oy+(e.clientY-drag.current.y)/(r.height/2),p.allowGaps?-2:-maxY,p.allowGaps?2:maxY)})};
  return <article className={active?'card active-photo':'card'} onPointerDown={e=>setActive(p.id,{ctrl:e.ctrlKey||e.metaKey,shift:e.shiftKey})} onWheel={e=>{if(!e.shiftKey)return;e.preventDefault();checkpoint(false);setZoom(clamp(p.zoom*(e.deltaY>0?.99:1.01),.25,5))}}>
    <div ref={frame} className={p.allowGaps?'frame allow-gaps':'frame'} style={{aspectRatio:`${ratio.w}/${ratio.h}`}} onPointerDown={e=>{checkpoint();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,ox:p.x,oy:p.y}}} onPointerMove={onMove} onPointerUp={()=>drag.current=null}>
+     <button className="preview-button" title="Открыть крупно" aria-label="Открыть фотографию крупно" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();openPreview(p.id)}}>⛶</button>
      <img draggable={false} src={p.url} style={{left:`${50+p.x*50}%`,top:`${50+p.y*50}%`,width:`${p.width*displayScale*100*p.zoom}%`,height:`${p.height*displayScale*ar*100*p.zoom}%`,transform:`translate(-50%,-50%) rotate(${p.rotation}deg)`}}/>
      {showGuides&&guides.map(guide=><div key={guide.id} className={`guide ${guide.axis}`} style={{[guide.axis==='x'?'left':'top']:`${guide.position}%`,background:guideColor,opacity:guideOpacity}} onPointerDown={e=>{e.stopPropagation();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(e.buttons&&frame.current){const r=frame.current.getBoundingClientRect();setGuide(guide.id,clamp(guide.axis==='x'?(e.clientX-r.left)/r.width*100:(e.clientY-r.top)/r.height*100,0,100))}}}/>) }
    </div>
