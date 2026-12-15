@@ -269,6 +269,20 @@
 .preview-zoom input { width: 150px; }
 .preview-zoom b { min-width: 42px; font-size: 11px; text-align: center; }
 
+.card,
+.card.active-photo {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.card.active-photo .meta {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.preview-content .reference-large {
+  border: 0;
+}
+
 .preview-name {
   position: absolute;
   right: 0;
