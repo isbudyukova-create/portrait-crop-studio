@@ -164,7 +164,7 @@ function App(){
       if(target.closest('input,select,textarea,button'))return;
       event.preventDefault();
       checkpoint(false);
-      const delta=event.shiftKey?.1:.02;
+      const delta=event.shiftKey?.02:.005;
       setPhotos(current=>current.map(photo=>{
         if(photo.id!==activePhoto)return photo;
         const d=oriented(photo),ar=ratio.w/ratio.h,scale=Math.max(1/d.w,(1/ar)/d.h);
