@@ -309,7 +309,8 @@ function App(){
     if(aiBusy)return;
     setAiBusy(photo.id);setAutoMessage('Magnific: подготовка кадра…');
     try{
-      const width=800,height=Math.round(width*ratio.h/ratio.w);
+      const unit=Math.max(16,Math.floor(Math.sqrt(1_500_000/(ratio.w*ratio.h))/16)*16);
+      const width=ratio.w*unit,height=ratio.h*unit;
       const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
       const ctx=canvas.getContext('2d')!;
       const d=oriented(photo),base=Math.max(width/d.w,height/d.h)*photo.zoom;
@@ -339,8 +340,18 @@ function App(){
         result=await response.blob();break;
       }
       if(!result)throw new Error('Timeout');
+      const aiImage=await new Promise<HTMLImageElement>((resolve,reject)=>{
+        const url=URL.createObjectURL(result!),imageElement=new Image();
+        imageElement.onload=()=>{URL.revokeObjectURL(url);resolve(imageElement)};
+        imageElement.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Invalid AI result'))};imageElement.src=url;
+      });
+      const composite=document.createElement('canvas');composite.width=width;composite.height=height;
+      const compositeContext=composite.getContext('2d')!;
+      compositeContext.drawImage(aiImage,0,0,width,height);
+      compositeContext.drawImage(canvas,0,0);
+      const compositeBlob=await new Promise<Blob>((resolve,reject)=>composite.toBlob(blob=>blob?resolve(blob):reject(new Error('Composite failed')),'image/jpeg',.96));
       const baseName=photo.file.name.replace(/\.[^.]+$/,'');
-      const generatedFile=new File([result],`${baseName}_AI.jpg`,{type:result.type||'image/jpeg'});
+      const generatedFile=new File([compositeBlob],`${baseName}_AI.jpg`,{type:'image/jpeg'});
       const generated=await new Promise<Photo>((resolve,reject)=>{
         const url=URL.createObjectURL(generatedFile),imageElement=new Image();
         imageElement.onload=()=>resolve({id:uid(),file:generatedFile,url,image:imageElement,width:imageElement.naturalWidth,height:imageElement.naturalHeight,zoom:1,x:0,y:0,rotation:0,selected:true});
