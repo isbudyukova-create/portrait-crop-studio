@@ -87,6 +87,8 @@ const restorePhoto=(stored:StoredPhoto)=>new Promise<Photo>((resolve,reject)=>{
   image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Image restore failed'))};
   image.src=url;
 });
+const AI_WORKER='https://portrait-crop-ai.portrait-crop-studio.workers.dev';
+const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 
 function App(){
   const assetBase=import.meta.env.BASE_URL;
@@ -121,6 +123,7 @@ function App(){
   const [autoPreset,setAutoPreset] = React.useState<AutoPreset>('face');
   const [undoCount,setUndoCount] = React.useState(0);
   const [sessionReady,setSessionReady] = React.useState(false);
+  const [aiBusy,setAiBusy] = React.useState<string>();
   const fileRef=React.useRef<HTMLInputElement>(null);
   const referenceFileRef=React.useRef<HTMLInputElement>(null);
   const projectFileRef=React.useRef<HTMLInputElement>(null);
@@ -302,6 +305,55 @@ function App(){
     if(projectFileRef.current)projectFileRef.current.value='';
     setTimeout(()=>setAutoMessage(undefined),2800);
   };
+  const expandWithAi=async(photo:Photo)=>{
+    if(aiBusy)return;
+    setAiBusy(photo.id);setAutoMessage('Magnific: подготовка кадра…');
+    try{
+      const width=800,height=Math.round(width*ratio.h/ratio.w);
+      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d')!;
+      const d=oriented(photo),base=Math.max(width/d.w,height/d.h)*photo.zoom;
+      ctx.translate(width/2+photo.x*width/2,height/2+photo.y*height/2);
+      ctx.rotate(photo.rotation*Math.PI/180);ctx.scale(base,base);
+      ctx.drawImage(photo.image,-photo.width/2,-photo.height/2);
+      const pixels=ctx.getImageData(0,0,width,height).data;
+      let left=width,right=-1,top=height,bottom=-1;
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(pixels[(y*width+x)*4+3]>8){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)}
+      if(right<left)throw new Error('Empty image');
+      const expand={left, right:width-1-right, top, bottom:height-1-bottom};
+      if(!Object.values(expand).some(value=>value>0)){setAutoMessage('В этом кадре нет пустых полей');return}
+      const crop=document.createElement('canvas');crop.width=right-left+1;crop.height=bottom-top+1;
+      crop.getContext('2d')!.drawImage(canvas,left,top,crop.width,crop.height,0,0,crop.width,crop.height);
+      const image=crop.toDataURL('image/jpeg',.95).split(',')[1];
+      setAutoMessage('Magnific: дорисовка полей…');
+      const createResponse=await fetch(`${AI_WORKER}/expand`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,...expand})});
+      if(!createResponse.ok)throw new Error(await createResponse.text());
+      const taskId=(await createResponse.json())?.data?.task_id;
+      if(!taskId)throw new Error('No task id');
+      let result:Blob|undefined;
+      for(let attempt=0;attempt<100;attempt++){
+        await wait(3000);
+        const response=await fetch(`${AI_WORKER}/result/${taskId}`);
+        if(response.status===202)continue;
+        if(!response.ok)throw new Error(await response.text());
+        result=await response.blob();break;
+      }
+      if(!result)throw new Error('Timeout');
+      const baseName=photo.file.name.replace(/\.[^.]+$/,'');
+      const generatedFile=new File([result],`${baseName}_AI.jpg`,{type:result.type||'image/jpeg'});
+      const generated=await new Promise<Photo>((resolve,reject)=>{
+        const url=URL.createObjectURL(generatedFile),imageElement=new Image();
+        imageElement.onload=()=>resolve({id:uid(),file:generatedFile,url,image:imageElement,width:imageElement.naturalWidth,height:imageElement.naturalHeight,zoom:1,x:0,y:0,rotation:0,selected:true});
+        imageElement.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Invalid result'))};imageElement.src=url;
+      });
+      setPhotos(items=>{const index=items.findIndex(item=>item.id===photo.id);return items.flatMap((item,itemIndex)=>itemIndex===index?[{...item,selected:false},generated]:[item])});
+      setActivePhoto(generated.id);setAutoMessage('AI-версия добавлена рядом с оригиналом');
+    }catch(error){
+      console.error(error);setAutoMessage('Magnific не смог дорисовать этот кадр');
+    }finally{
+      setAiBusy(undefined);setTimeout(()=>setAutoMessage(undefined),3500);
+    }
+  };
   const update=(id:string,change:Partial<Photo>)=>setPhotos(ps=>ps.map(p=>p.id===id?{...p,...change}:p));
   const remove=(id:string)=>setPhotos(ps=>{const hit=ps.find(p=>p.id===id);if(hit)URL.revokeObjectURL(hit.url);return ps.filter(p=>p.id!==id)});
   const removeSelected=()=>{
@@ -432,12 +484,12 @@ function App(){
         {viewMode==='grid'&&<div className="section-title"><div><h1>Рабочая область</h1><p>{photos.length?`${photos.length} фотографий · ${selectedCount} выбрано`:'Перетащите фотографии сюда или нажмите «Добавить фото»'}</p></div><div className="selection-actions"><button onClick={()=>setPhotos(ps=>{const select=!ps.every(x=>x.selected);return ps.map(p=>({...p,selected:select}))})}>{photos.length>0&&selectedCount===photos.length?'Снять выбор':'Выбрать все'}</button></div></div>}
         {!photos.length&&<div className="empty" onClick={()=>fileRef.current?.click()}><div>↥</div><h2>Добавьте портреты</h2><p>JPEG, PNG или WebP · файлы обрабатываются только в браузере</p></div>}
         {viewMode==='grid'&&<div className="grid" style={{gridTemplateColumns:`repeat(${columns}, minmax(0,1fr))`}}>
-          {photos.map(p=><PhotoCard key={p.id} p={p} active={p.selected||activePhoto===p.id} setActive={selectPhoto} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/>) }
+          {photos.map(p=><PhotoCard key={p.id} p={p} active={p.selected||activePhoto===p.id} setActive={selectPhoto} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} aiFill={expandWithAi} aiBusy={aiBusy===p.id} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/>) }
         </div>}
         {viewMode==='compare'&&referencePhoto&&comparePhoto&&<div className="compare-mode" style={{width:`${compareScale}%`}}>
           <button className="compare-side-nav previous" disabled={shownCompareIndex<=0} title="Предыдущая фотография" aria-label="Предыдущая фотография" onClick={()=>moveCompare(-1)}>←</button>
           <div className="compare-column"><div className="compare-label"><b>Эталон</b><span>{referencePhoto.file.name}</span></div><ReferenceView p={referencePhoto} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity}/></div>
-          <div className="compare-column"><div className="compare-label"><b>Редактируемая</b><span>{comparePhoto.file.name}</span></div><PhotoCard key={comparePhoto.id} p={comparePhoto} active setActive={(id)=>setActivePhoto(id)} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/></div>
+          <div className="compare-column"><div className="compare-label"><b>Редактируемая</b><span>{comparePhoto.file.name}</span></div><PhotoCard key={comparePhoto.id} p={comparePhoto} active setActive={(id)=>setActivePhoto(id)} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} aiFill={expandWithAi} aiBusy={aiBusy===comparePhoto.id} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/></div>
           <button className="compare-side-nav next" disabled={shownCompareIndex>=editablePhotos.length-1} title="Следующая фотография" aria-label="Следующая фотография" onClick={()=>moveCompare(1)}>→</button>
         </div>}
         {viewMode==='compare'&&photos.length>=2&&<div className="compare-magnifier"><button title="Уменьшить окна на 1%" onClick={()=>setCompareScale(v=>Math.max(45,v-1))}>−</button><span className="magnifier-icon">⌕</span><input aria-label="Масштаб окон сравнения" type="range" min="45" max="100" step="1" value={compareScale} onChange={e=>setCompareScale(+e.target.value)}/><b>{compareScale}%</b><button title="Увеличить окна на 1%" onClick={()=>setCompareScale(v=>Math.min(100,v+1))}>＋</button></div>}
@@ -458,11 +510,12 @@ function ReferenceView({p,ratio,guides,showGuides,guideColor,guideOpacity}:{p:Ph
  return <div className="reference-large" style={{aspectRatio:`${ratio.w}/${ratio.h}`}}><img draggable={false} src={p.url} style={{left:`${50+p.x*50}%`,top:`${50+p.y*50}%`,width:`${p.width*scale*100*p.zoom}%`,height:`${p.height*scale*ar*100*p.zoom}%`,transform:`translate(-50%,-50%) rotate(${p.rotation}deg)`}}/>{showGuides&&guides.map(g=><div key={g.id} className={`guide ${g.axis}`} style={{[g.axis==='x'?'left':'top']:`${g.position}%`,background:guideColor,opacity:guideOpacity}}/>)}</div>
 }
 
-type CardProps={p:Photo;active:boolean;setActive:(id:string,modifiers:{ctrl:boolean;shift:boolean})=>void;checkpoint:(force?:boolean)=>void;ratio:Ratio;guides:Guide[];showGuides:boolean;guideColor:string;guideOpacity:number;min:{w:number,h:number};update:(id:string,c:Partial<Photo>)=>void;remove:(id:string)=>void;setGuide:(id:string,pos:number)=>void};
-function PhotoCard({p,active,setActive,checkpoint,ratio,guides,showGuides,guideColor,guideOpacity,min,update,remove,setGuide}:CardProps){
+type CardProps={p:Photo;active:boolean;setActive:(id:string,modifiers:{ctrl:boolean;shift:boolean})=>void;checkpoint:(force?:boolean)=>void;ratio:Ratio;guides:Guide[];showGuides:boolean;guideColor:string;guideOpacity:number;min:{w:number,h:number};update:(id:string,c:Partial<Photo>)=>void;remove:(id:string)=>void;aiFill:(p:Photo)=>void;aiBusy:boolean;setGuide:(id:string,pos:number)=>void};
+function PhotoCard({p,active,setActive,checkpoint,ratio,guides,showGuides,guideColor,guideOpacity,min,update,remove,aiFill,aiBusy,setGuide}:CardProps){
  const frame=React.useRef<HTMLDivElement>(null), drag=React.useRef<{x:number;y:number;ox:number;oy:number}|null>(null); const g=geometry(p,ratio); const bad=(g.width < min.w)||(g.height < min.h);
  const d=oriented(p), ar=ratio.w/ratio.h, displayScale=Math.max(1/d.w,(1/ar)/d.h);
  const renderedW=d.w*displayScale*p.zoom, renderedH=d.h*displayScale*ar*p.zoom;
+ const hasGaps=.5+p.x/2-renderedW/2>0||.5+p.y/2-renderedH/2>0||.5+p.x/2+renderedW/2<1||.5+p.y/2+renderedH/2<1;
  const maxX=Math.max(0,renderedW-1), maxY=Math.max(0,renderedH-1);
  const setZoom=(zoom:number)=>{const allowGaps=zoom<1||p.allowGaps;update(p.id,{zoom,allowGaps,x:clamp(p.x,allowGaps?-2:-Math.max(0,d.w*displayScale*zoom-1),allowGaps?2:Math.max(0,d.w*displayScale*zoom-1)),y:clamp(p.y,allowGaps?-2:-Math.max(0,d.h*displayScale*ar*zoom-1),allowGaps?2:Math.max(0,d.h*displayScale*ar*zoom-1))})};
  const onMove=(e:React.PointerEvent)=>{if(!drag.current||!frame.current)return;const r=frame.current.getBoundingClientRect();update(p.id,{x:clamp(drag.current.ox+(e.clientX-drag.current.x)/(r.width/2),p.allowGaps?-2:-maxX,p.allowGaps?2:maxX),y:clamp(drag.current.oy+(e.clientY-drag.current.y)/(r.height/2),p.allowGaps?-2:-maxY,p.allowGaps?2:maxY)})};
@@ -472,7 +525,7 @@ function PhotoCard({p,active,setActive,checkpoint,ratio,guides,showGuides,guideC
      {showGuides&&guides.map(guide=><div key={guide.id} className={`guide ${guide.axis}`} style={{[guide.axis==='x'?'left':'top']:`${guide.position}%`,background:guideColor,opacity:guideOpacity}} onPointerDown={e=>{e.stopPropagation();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(e.buttons&&frame.current){const r=frame.current.getBoundingClientRect();setGuide(guide.id,clamp(guide.axis==='x'?(e.clientX-r.left)/r.width*100:(e.clientY-r.top)/r.height*100,0,100))}}}/>) }
    </div>
    <div className="meta"><div><b title={p.file.name}>{p.file.name}</b><span>{p.width} × {p.height} px</span><strong className={bad?'warn':''}>{bad?'⚠ ':''}{g.width} × {g.height} px</strong></div><button onClick={()=>remove(p.id)}>×</button></div>
-   <div className="controls"><input type="range" min=".25" max="5" step=".01" value={p.zoom} onPointerDown={()=>checkpoint()} onChange={e=>setZoom(+e.target.value)}/></div>
+   <div className="controls"><input type="range" min=".25" max="5" step=".01" value={p.zoom} onPointerDown={()=>checkpoint()} onChange={e=>setZoom(+e.target.value)}/>{hasGaps&&<button className="ai-fill" disabled={aiBusy} title="Дорисовать пустые поля с Magnific" onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();aiFill(p)}}>{aiBusy?'…':'✦'}</button>}</div>
  </article>
 }
 createRoot(document.getElementById('root')!).render(<App/>);

@@ -145,6 +145,15 @@
   background: #fff;
 }
 
+.ai-fill {
+  flex: 0 0 34px;
+  height: 28px;
+  border: 1px solid var(--accent) !important;
+  border-radius: 6px !important;
+  color: var(--accent);
+  font-size: 17px;
+}
+
 .compare-mode {
   position: relative;
 }
