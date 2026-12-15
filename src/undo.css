@@ -154,6 +154,15 @@
   font-size: 17px;
 }
 
+.local-fill {
+  flex: 0 0 34px;
+  height: 28px;
+  border: 1px solid #52b788 !important;
+  border-radius: 6px !important;
+  color: #52b788;
+  font-size: 17px;
+}
+
 .preview-button {
   position: absolute;
   z-index: 6;
