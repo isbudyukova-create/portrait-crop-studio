@@ -216,6 +216,25 @@
   font-size: 34px;
 }
 
+.preview-nav {
+  position: fixed;
+  z-index: 101;
+  top: 50%;
+  width: 64px;
+  height: 88px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 40px;
+}
+
+.preview-nav.previous { left: 18px; }
+.preview-nav.next { right: 18px; }
+.preview-nav:disabled { cursor: default; opacity: .14; }
+.preview-nav:hover:not(:disabled) { color: var(--accent); }
+
 .preview-name {
   position: absolute;
   right: 0;

@@ -167,12 +167,20 @@ function App(){
     return()=>window.removeEventListener('keydown',onKeyDown);
   },[undoLast]);
   React.useEffect(()=>{
-    const closePreview=(event:KeyboardEvent)=>{if(event.key==='Escape')setPreviewPhotoId(undefined)};
-    window.addEventListener('keydown',closePreview);return()=>window.removeEventListener('keydown',closePreview);
-  },[]);
+    const previewKeys=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){setPreviewPhotoId(undefined);return}
+      if(!previewPhotoId||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+      event.preventDefault();event.stopImmediatePropagation();
+      const currentIndex=photos.findIndex(photo=>photo.id===previewPhotoId);
+      const nextIndex=clamp(currentIndex+(event.key==='ArrowLeft'?-1:1),0,photos.length-1);
+      if(photos[nextIndex])setPreviewPhotoId(photos[nextIndex].id);
+    };
+    window.addEventListener('keydown',previewKeys);return()=>window.removeEventListener('keydown',previewKeys);
+  },[previewPhotoId,photos]);
 
   React.useEffect(()=>{
     const onArrowKey=(event:KeyboardEvent)=>{
+      if(previewPhotoId)return;
       if(!activePhoto||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;
       const target=event.target as HTMLElement;
       if(target.closest('input,select,textarea,button'))return;
@@ -191,7 +199,7 @@ function App(){
     };
     window.addEventListener('keydown',onArrowKey);
     return()=>window.removeEventListener('keydown',onArrowKey);
-  },[activePhoto,ratio,photos]);
+  },[activePhoto,ratio,photos,previewPhotoId]);
 
   React.useEffect(()=>()=>photos.forEach(p=>URL.revokeObjectURL(p.url)),[]);
   React.useEffect(()=>{localStorage.setItem('portrait-guide-presets',JSON.stringify(guidePresets))},[guidePresets]);
@@ -517,6 +525,8 @@ function App(){
   const shownCompareIndex=activeEditableIndex>=0?activeEditableIndex:clamp(compareIndex,0,Math.max(0,editablePhotos.length-1));
   const comparePhoto=editablePhotos[shownCompareIndex];
   const previewPhoto=photos.find(photo=>photo.id===previewPhotoId);
+  const previewIndex=photos.findIndex(photo=>photo.id===previewPhotoId);
+  const movePreview=(direction:-1|1)=>{const next=photos[clamp(previewIndex+direction,0,photos.length-1)];if(next)setPreviewPhotoId(next.id)};
   const openCompare=()=>{if(!standaloneReference&&!reference&&photos[0])setReference(photos[0].id);const next=editablePhotos.find(p=>p.id===activePhoto)||editablePhotos[0];if(next){setActivePhoto(next.id);setCompareIndex(editablePhotos.indexOf(next))}setViewMode('compare')};
   const moveCompare=(direction:-1|1)=>{const nextIndex=clamp(shownCompareIndex+direction,0,Math.max(0,editablePhotos.length-1));setCompareIndex(nextIndex);if(editablePhotos[nextIndex])setActivePhoto(editablePhotos[nextIndex].id)};
 
@@ -557,7 +567,7 @@ function App(){
         <section><h3>Экспорт</h3><label className="check"><input type="radio" checked={exportMode==='max'} onChange={()=>setExportMode('max')}/> Максимум доступного</label><label className="check"><input type="radio" checked={exportMode==='fixed'} onChange={()=>setExportMode('fixed')}/> Фиксированный размер</label>{exportMode==='fixed'&&<div className="row inputs"><input type="number" value={fixed.w} onChange={e=>setFixed({...fixed,w:+e.target.value})}/><span>×</span><input type="number" value={fixed.h} onChange={e=>setFixed({...fixed,h:+e.target.value})}/></div>}<div className="row"><select value={format} onChange={e=>setFormat(e.target.value as typeof format)}><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select><label>Качество {Math.round(quality*100)}%<input type="range" min=".5" max="1" step=".01" value={quality} onChange={e=>setQuality(+e.target.value)}/></label></div><p className="privacy">◉ Оригиналы не покидают устройство</p></section>
       </aside>}
     </div>
-    {previewPhoto&&<div className="preview-modal" role="dialog" aria-modal="true" aria-label={`Просмотр ${previewPhoto.file.name}`} onClick={()=>setPreviewPhotoId(undefined)}><button className="preview-close" title="Закрыть (Esc)" aria-label="Закрыть" onClick={()=>setPreviewPhotoId(undefined)}>×</button><div className="preview-content" style={{width:`min(92vw, ${88*ratio.w/ratio.h}vh)`}} onClick={event=>event.stopPropagation()}><ReferenceView p={previewPhoto} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity}/><div className="preview-name">{previewPhoto.file.name}</div></div></div>}
+    {previewPhoto&&<div className="preview-modal" role="dialog" aria-modal="true" aria-label={`Просмотр ${previewPhoto.file.name}`} onClick={()=>setPreviewPhotoId(undefined)}><button className="preview-close" title="Закрыть (Esc)" aria-label="Закрыть" onClick={()=>setPreviewPhotoId(undefined)}>×</button><button className="preview-nav previous" disabled={previewIndex<=0} title="Предыдущая фотография (←)" aria-label="Предыдущая фотография" onClick={event=>{event.stopPropagation();movePreview(-1)}}>←</button><div className="preview-content" style={{width:`min(92vw, ${88*ratio.w/ratio.h}vh)`}} onClick={event=>event.stopPropagation()}><ReferenceView p={previewPhoto} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity}/><div className="preview-name">{previewPhoto.file.name} · {previewIndex+1} / {photos.length}</div></div><button className="preview-nav next" disabled={previewIndex>=photos.length-1} title="Следующая фотография (→)" aria-label="Следующая фотография" onClick={event=>{event.stopPropagation();movePreview(1)}}>→</button></div>}
   </div>
 }
 
