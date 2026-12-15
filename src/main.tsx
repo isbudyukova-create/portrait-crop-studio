@@ -130,6 +130,7 @@ function App(){
   const [sessionReady,setSessionReady] = React.useState(false);
   const [aiBusy,setAiBusy] = React.useState<string>();
   const [previewPhotoId,setPreviewPhotoId] = React.useState<string>();
+  const [previewScale,setPreviewScale] = React.useState(1);
   const fileRef=React.useRef<HTMLInputElement>(null);
   const referenceFileRef=React.useRef<HTMLInputElement>(null);
   const projectFileRef=React.useRef<HTMLInputElement>(null);
@@ -182,6 +183,7 @@ function App(){
     };
     window.addEventListener('keydown',previewKeys);return()=>window.removeEventListener('keydown',previewKeys);
   },[previewPhotoId,photos]);
+  React.useEffect(()=>{setPreviewScale(1)},[previewPhotoId]);
 
   React.useEffect(()=>{
     const onArrowKey=(event:KeyboardEvent)=>{
@@ -585,7 +587,7 @@ function App(){
         <section><h3>Экспорт</h3><label className="check"><input type="radio" checked={exportMode==='max'} onChange={()=>setExportMode('max')}/> Максимум доступного</label><label className="check"><input type="radio" checked={exportMode==='fixed'} onChange={()=>setExportMode('fixed')}/> Фиксированный размер</label>{exportMode==='fixed'&&<div className="row inputs"><input type="number" value={fixed.w} onChange={e=>setFixed({...fixed,w:+e.target.value})}/><span>×</span><input type="number" value={fixed.h} onChange={e=>setFixed({...fixed,h:+e.target.value})}/></div>}<div className="row"><select value={format} onChange={e=>setFormat(e.target.value as typeof format)}><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select><label>Качество {Math.round(quality*100)}%<input type="range" min=".5" max="1" step=".01" value={quality} onChange={e=>setQuality(+e.target.value)}/></label></div><p className="privacy">◉ Оригиналы не покидают устройство</p></section>
       </aside>}
     </div>
-    {previewPhoto&&<div className="preview-modal" role="dialog" aria-modal="true" aria-label={`Просмотр ${previewPhoto.file.name}`} onClick={()=>setPreviewPhotoId(undefined)}><button className="preview-close" title="Закрыть (Esc)" aria-label="Закрыть" onClick={()=>setPreviewPhotoId(undefined)}>×</button><button className="preview-nav previous" disabled={previewIndex<=0} title="Предыдущая фотография (←)" aria-label="Предыдущая фотография" onClick={event=>{event.stopPropagation();movePreview(-1)}}>←</button><div className="preview-content" style={{width:`min(92vw, ${88*ratio.w/ratio.h}vh)`}} onClick={event=>event.stopPropagation()}><ReferenceView p={previewPhoto} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity}/><div className="preview-name">{previewPhoto.file.name} · {previewIndex+1} / {photos.length}</div></div><button className="preview-nav next" disabled={previewIndex>=photos.length-1} title="Следующая фотография (→)" aria-label="Следующая фотография" onClick={event=>{event.stopPropagation();movePreview(1)}}>→</button></div>}
+    {previewPhoto&&<div className="preview-modal" role="dialog" aria-modal="true" aria-label={`Просмотр ${previewPhoto.file.name}`} onClick={()=>setPreviewPhotoId(undefined)} onWheel={event=>{event.preventDefault();setPreviewScale(value=>clamp(value+(event.deltaY>0?-.1:.1),.5,4))}}><button className="preview-close" title="Закрыть (Esc)" aria-label="Закрыть" onClick={()=>setPreviewPhotoId(undefined)}>×</button><button className="preview-nav previous" disabled={previewIndex<=0} title="Предыдущая фотография (←)" aria-label="Предыдущая фотография" onClick={event=>{event.stopPropagation();movePreview(-1)}}>←</button><div className="preview-content" style={{width:`min(92vw, ${88*ratio.w/ratio.h}vh)`}} onClick={event=>event.stopPropagation()}><div className="preview-viewport"><div className="preview-zoom-layer" style={{transform:`scale(${previewScale})`}}><ReferenceView p={previewPhoto} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity}/></div></div><div className="preview-name">{previewPhoto.file.name} · {previewIndex+1} / {photos.length}</div></div><div className="preview-zoom" onClick={event=>event.stopPropagation()}><button onClick={()=>setPreviewScale(value=>clamp(value-.1,.5,4))}>−</button><input aria-label="Масштаб просмотра" type="range" min=".5" max="4" step=".1" value={previewScale} onChange={event=>setPreviewScale(+event.target.value)}/><b>{Math.round(previewScale*100)}%</b><button onClick={()=>setPreviewScale(value=>clamp(value+.1,.5,4))}>＋</button></div><button className="preview-nav next" disabled={previewIndex>=photos.length-1} title="Следующая фотография (→)" aria-label="Следующая фотография" onClick={event=>{event.stopPropagation();movePreview(1)}}>→</button></div>}
   </div>
 }
 

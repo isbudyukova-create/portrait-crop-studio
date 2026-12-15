@@ -197,6 +197,17 @@
   max-height: 88vh;
 }
 
+.preview-viewport {
+  overflow: hidden;
+  width: 100%;
+}
+
+.preview-zoom-layer {
+  width: 100%;
+  transform-origin: center;
+  transition: transform .12s ease-out;
+}
+
 .preview-content .reference-large {
   width: 100%;
   max-height: 88vh;
@@ -234,6 +245,25 @@
 .preview-nav.next { right: 18px; }
 .preview-nav:disabled { cursor: default; opacity: .14; }
 .preview-nav:hover:not(:disabled) { color: var(--accent); }
+
+.preview-zoom {
+  position: fixed;
+  z-index: 102;
+  bottom: 18px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  transform: translateX(-50%);
+  border: 1px solid #ffffff22;
+  border-radius: 9px;
+  background: #171b20eF;
+  color: #fff;
+}
+
+.preview-zoom input { width: 150px; }
+.preview-zoom b { min-width: 42px; font-size: 11px; text-align: center; }
 
 .preview-name {
   position: absolute;
