@@ -393,7 +393,7 @@ function App(){
       compositeContext.drawImage(canvas,0,0);
       const compositeBlob=await new Promise<Blob>((resolve,reject)=>composite.toBlob(blob=>blob?resolve(blob):reject(new Error('Composite failed')),'image/jpeg',.96));
       const baseName=photo.file.name.replace(/\.[^.]+$/,'');
-      const generatedFile=new File([compositeBlob],`${baseName}_AI.jpg`,{type:'image/jpeg'});
+      const generatedFile=new File([compositeBlob],`${baseName}.jpg`,{type:'image/jpeg'});
       const generated=await new Promise<Photo>((resolve,reject)=>{
         const url=URL.createObjectURL(generatedFile),imageElement=new Image();
         imageElement.onload=()=>resolve({id:uid(),file:generatedFile,url,image:imageElement,width:imageElement.naturalWidth,height:imageElement.naturalHeight,zoom:1,x:0,y:0,rotation:0,selected:true,derivedFrom:photo.id});
@@ -439,7 +439,7 @@ function App(){
     for(let y=lastFilledRow+1;y<height;y++)copyRow(lastFilledRow,y);
     outputContext.putImageData(new ImageData(filled,width,height),0,0);
     const blob=await new Promise<Blob>((resolve,reject)=>output.toBlob(value=>value?resolve(value):reject(new Error('Local fill failed')),'image/jpeg',.96));
-    const baseName=photo.file.name.replace(/\.[^.]+$/,''),file=new File([blob],`${baseName}_фон.jpg`,{type:'image/jpeg'});
+    const baseName=photo.file.name.replace(/\.[^.]+$/,''),file=new File([blob],`${baseName}.jpg`,{type:'image/jpeg'});
     const generated=await new Promise<Photo>((resolve,reject)=>{
       const url=URL.createObjectURL(file),imageElement=new Image();
       imageElement.onload=()=>resolve({id:uid(),file,url,image:imageElement,width:imageElement.naturalWidth,height:imageElement.naturalHeight,zoom:1,x:0,y:0,rotation:0,selected:true,derivedFrom:photo.id});
@@ -548,7 +548,8 @@ function App(){
     return `${marker}${base}`;
   };
   const exportAll=async()=>{
-    const targets=photos.filter(p=>p.selected); if(!targets.length)return;
+    const replacedIds=new Set(photos.flatMap(photo=>photo.derivedFrom?[photo.derivedFrom]:[]));
+    const targets=photos.filter(photo=>photo.selected&&!replacedIds.has(photo.id)); if(!targets.length)return;
     if(targets.length===1){
       setProgress(0);
       const photo=targets[0],blob=await renderBlob(photo);
@@ -562,8 +563,8 @@ function App(){
   const download=(blob:Blob,name:string)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   const referencePhoto=standaloneReference || photos.find(p=>p.id===reference) || photos[0];
   const selectedCount=photos.filter(p=>p.selected).length;
-  const gapSourceIds=new Set(photos.filter(photo=>photoHasGaps(photo,ratio)).map(photo=>photo.id));
-  const filteredPhotos=photos.filter(photo=>photoFilter==='gaps'?(photoHasGaps(photo,ratio)||!!photo.derivedFrom&&gapSourceIds.has(photo.derivedFrom)):photoFilter==='low'?(()=>{const size=geometry(photo,ratio);return size.width<min.w||size.height<min.h})():true);
+  const resolvedSourceIds=new Set(photos.flatMap(photo=>photo.derivedFrom?[photo.derivedFrom]:[]));
+  const filteredPhotos=photos.filter(photo=>photoFilter==='gaps'?(photoHasGaps(photo,ratio)&&!resolvedSourceIds.has(photo.id)&&!photo.derivedFrom):photoFilter==='low'?(()=>{const size=geometry(photo,ratio);return size.width<min.w||size.height<min.h})():true);
   const filteredSelectedCount=filteredPhotos.filter(photo=>photo.selected).length;
   const editablePhotos=photos.filter(p=>p.id!==referencePhoto?.id);
   const activeEditableIndex=editablePhotos.findIndex(p=>p.id===activePhoto);
