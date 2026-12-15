@@ -287,6 +287,16 @@
   border: 0;
 }
 
+.photo-filter {
+  min-width: 175px;
+}
+
+.filter-empty {
+  padding: 70px 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
 .preview-name {
   position: absolute;
   right: 0;

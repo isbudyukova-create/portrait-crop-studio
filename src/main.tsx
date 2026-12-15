@@ -132,6 +132,7 @@ function App(){
   const [previewPhotoId,setPreviewPhotoId] = React.useState<string>();
   const [previewScale,setPreviewScale] = React.useState(1);
   const [previewPan,setPreviewPan] = React.useState({x:0,y:0});
+  const [photoFilter,setPhotoFilter] = React.useState<'all'|'gaps'|'low'>('all');
   const fileRef=React.useRef<HTMLInputElement>(null);
   const referenceFileRef=React.useRef<HTMLInputElement>(null);
   const projectFileRef=React.useRef<HTMLInputElement>(null);
@@ -561,6 +562,8 @@ function App(){
   const download=(blob:Blob,name:string)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   const referencePhoto=standaloneReference || photos.find(p=>p.id===reference) || photos[0];
   const selectedCount=photos.filter(p=>p.selected).length;
+  const filteredPhotos=photos.filter(photo=>photoFilter==='gaps'?photoHasGaps(photo,ratio):photoFilter==='low'?(()=>{const size=geometry(photo,ratio);return size.width<min.w||size.height<min.h})():true);
+  const filteredSelectedCount=filteredPhotos.filter(photo=>photo.selected).length;
   const editablePhotos=photos.filter(p=>p.id!==referencePhoto?.id);
   const activeEditableIndex=editablePhotos.findIndex(p=>p.id===activePhoto);
   const shownCompareIndex=activeEditableIndex>=0?activeEditableIndex:clamp(compareIndex,0,Math.max(0,editablePhotos.length-1));
@@ -587,11 +590,12 @@ function App(){
     {autoMessage&&<div className="auto-toast">{autoMessage}</div>}
     <div className={sidebarOpen?'workspace':'workspace sidebar-hidden'}>
       <main onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();addFiles(e.dataTransfer.files)}} onWheel={e=>{if(viewMode==='grid'&&e.shiftKey&&!(e.target as HTMLElement).closest('.card')){e.preventDefault();setColumns(value=>clamp(value+(e.deltaY>0?1:-1),2,7))}}}>
-        {viewMode==='grid'&&<div className="section-title"><div><h1>Рабочая область</h1><p>{photos.length?`${photos.length} фотографий · ${selectedCount} выбрано`:'Перетащите фотографии сюда или нажмите «Добавить фото»'}</p></div><div className="selection-actions"><button onClick={()=>setPhotos(ps=>{const select=!ps.every(x=>x.selected);return ps.map(p=>({...p,selected:select}))})}>{photos.length>0&&selectedCount===photos.length?'Снять выбор':'Выбрать все'}</button></div></div>}
+        {viewMode==='grid'&&<div className="section-title"><div><h1>Рабочая область</h1><p>{photos.length?`${photos.length} фотографий · ${selectedCount} выбрано${photoFilter!=='all'?` · показано ${filteredPhotos.length}`:''}`:'Перетащите фотографии сюда или нажмите «Добавить фото»'}</p></div><div className="selection-actions"><select className="photo-filter" aria-label="Фильтр фотографий" value={photoFilter} onChange={event=>setPhotoFilter(event.target.value as typeof photoFilter)}><option value="all">Все фото</option><option value="gaps">Нужно заполнить</option><option value="low">Низкое разрешение</option></select><button disabled={!filteredPhotos.length} onClick={()=>setPhotos(items=>{const visibleIds=new Set(filteredPhotos.map(photo=>photo.id)),select=!filteredPhotos.every(photo=>photo.selected);return items.map(photo=>visibleIds.has(photo.id)?{...photo,selected:select}:photo)})}>{filteredPhotos.length>0&&filteredSelectedCount===filteredPhotos.length?'Снять выбор':'Выбрать все'}</button></div></div>}
         {!photos.length&&<div className="empty" onClick={()=>fileRef.current?.click()}><div>↥</div><h2>Добавьте портреты</h2><p>JPEG, PNG или WebP · файлы обрабатываются только в браузере</p></div>}
         {viewMode==='grid'&&<div className="grid" style={{gridTemplateColumns:`repeat(${columns}, minmax(0,1fr))`}}>
-          {photos.map(p=><PhotoCard key={p.id} p={p} active={p.selected||activePhoto===p.id} setActive={selectPhoto} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} localFill={fillLocally} aiFill={expandWithAi} aiBusy={aiBusy===p.id} openPreview={setPreviewPhotoId} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/>) }
+          {filteredPhotos.map(p=><PhotoCard key={p.id} p={p} active={p.selected||activePhoto===p.id} setActive={selectPhoto} checkpoint={checkpoint} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity} min={min} update={update} remove={remove} localFill={fillLocally} aiFill={expandWithAi} aiBusy={aiBusy===p.id} openPreview={setPreviewPhotoId} setGuide={(id,pos)=>setGuides(gs=>gs.map(g=>g.id===id?{...g,position:pos}:g))}/>) }
         </div>}
+        {viewMode==='grid'&&photos.length>0&&!filteredPhotos.length&&<div className="filter-empty">По этому фильтру фотографий нет</div>}
         {viewMode==='compare'&&referencePhoto&&comparePhoto&&<div className="compare-mode" style={{width:`${compareScale}%`}}>
           <button className="compare-side-nav previous" disabled={shownCompareIndex<=0} title="Предыдущая фотография" aria-label="Предыдущая фотография" onClick={()=>moveCompare(-1)}>←</button>
           <div className="compare-column"><div className="compare-label"><b>Эталон</b><span>{referencePhoto.file.name}</span></div><ReferenceView p={referencePhoto} ratio={ratio} guides={guides} showGuides={showGuides} guideColor={guideColor} guideOpacity={guideOpacity}/></div>
