@@ -518,15 +518,20 @@ function App(){
     ctx.drawImage(p.image,-p.width/2,-p.height/2);
     return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Export failed')),`image/${format}`,quality));
   };
+  const markedExportBase=(photo:Photo)=>{
+    const base=photo.file.name.replace(/\.[^.]+$/,'').replace(/^!+/,''),size=geometry(photo,ratio);
+    const marker=size.width<min.w||size.height<min.h?'!!':photoHasGaps(photo,ratio)?'!':'';
+    return `${marker}${base}`;
+  };
   const exportAll=async()=>{
     const targets=photos.filter(p=>p.selected); if(!targets.length)return;
     if(targets.length===1){
       setProgress(0);
-      const photo=targets[0],blob=await renderBlob(photo),base=photo.file.name.replace(/\.[^.]+$/,''),marked=photoHasGaps(photo,ratio)&&!base.startsWith('!')?`!${base}`:base;
-      setProgress(100);download(blob,`${marked}.${format==='jpeg'?'jpg':format}`);setProgress(null);return;
+      const photo=targets[0],blob=await renderBlob(photo);
+      setProgress(100);download(blob,`${markedExportBase(photo)}.${format==='jpeg'?'jpg':format}`);setProgress(null);return;
     }
     setProgress(0); const zip=new JSZip();
-    for(let i=0;i<targets.length;i++){const p=targets[i], blob=await renderBlob(p);const base=p.file.name.replace(/\.[^.]+$/,''),marked=photoHasGaps(p,ratio)&&!base.startsWith('!')?`!${base}`:base;zip.file(`${marked}.${format==='jpeg'?'jpg':format}`,blob);setProgress((i+1)/targets.length*80)}
+    for(let i=0;i<targets.length;i++){const p=targets[i],blob=await renderBlob(p);zip.file(`${markedExportBase(p)}.${format==='jpeg'?'jpg':format}`,blob);setProgress((i+1)/targets.length*80)}
     const blob=await zip.generateAsync({type:'blob'},m=>setProgress(80+m.percent*.2));
     download(blob,'portrait-crops.zip');setProgress(null);
   };
