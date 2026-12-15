@@ -13,6 +13,16 @@
   font-size: 16px;
 }
 
+.project-button {
+  min-width: 42px;
+  font-size: 16px;
+}
+
+.project-button:disabled {
+  cursor: not-allowed;
+  opacity: .4;
+}
+
 .delete-button:not(:disabled) {
   border-color: #ef693d;
   color: #ef693d;

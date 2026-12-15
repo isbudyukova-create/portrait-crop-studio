@@ -21,6 +21,11 @@ type StoredSession = {
   ratio: Ratio; custom: {w:number;h:number}; guides: Guide[];
   guideColor: string; guideOpacity: number;
 };
+type ProjectPhoto = Omit<StoredPhoto,'file'> & {asset:string;fileName:string;fileType:string};
+type ProjectManifest = {
+  version: 1; name: string; photos: ProjectPhoto[]; standaloneReference?: ProjectPhoto; reference?: string;
+  ratio: Ratio; custom: {w:number;h:number}; guides: Guide[]; guideColor: string; guideOpacity: number;
+};
 
 const ratios: Ratio[] = [
   {label:'1:1',w:1,h:1},{label:'3:4',w:3,h:4},{label:'4:5',w:4,h:5},
@@ -118,6 +123,7 @@ function App(){
   const [sessionReady,setSessionReady] = React.useState(false);
   const fileRef=React.useRef<HTMLInputElement>(null);
   const referenceFileRef=React.useRef<HTMLInputElement>(null);
+  const projectFileRef=React.useRef<HTMLInputElement>(null);
   const selectionAnchor=React.useRef<string|undefined>(undefined);
   const undoStack=React.useRef<PhotoTransform[][]>([]);
   const lastCheckpoint=React.useRef(0);
@@ -242,6 +248,60 @@ function App(){
     image.onerror=()=>URL.revokeObjectURL(url);
     image.src=url;
   };
+  const saveProject=async()=>{
+    if(!photos.length&&!standaloneReference)return;
+    const suggested=`Проект ${new Date().toLocaleDateString('ru-RU')}`;
+    const name=window.prompt('Название проекта',suggested)?.trim();
+    if(!name)return;
+    const zip=new JSZip();
+    const pack=(photo:Photo,asset:string):ProjectPhoto=>{
+      zip.file(asset,photo.file);
+      const {file,url:_,image:__,width:___,height:____,...state}=photo;
+      return {...state,asset,fileName:file.name,fileType:file.type};
+    };
+    const manifest:ProjectManifest={
+      version:1,name,
+      photos:photos.map((photo,index)=>pack(photo,`photos/${index}-${photo.file.name}`)),
+      standaloneReference:standaloneReference?pack(standaloneReference,`reference/${standaloneReference.file.name}`):undefined,
+      reference,ratio,custom,guides,guideColor,guideOpacity,
+    };
+    zip.file('project.json',JSON.stringify(manifest));
+    setAutoMessage('Сохранение проекта…');
+    const blob=await zip.generateAsync({type:'blob'});
+    download(blob,`${name.replace(/[\\/:*?"<>|]+/g,'-')}.portrait-project`);
+    setAutoMessage(`Проект «${name}» сохранён`);
+    setTimeout(()=>setAutoMessage(undefined),2200);
+  };
+  const openProject=async(file?:File)=>{
+    if(!file)return;
+    setAutoMessage('Открытие проекта…');
+    try{
+      const zip=await JSZip.loadAsync(file);
+      const manifestFile=zip.file('project.json');
+      if(!manifestFile)throw new Error('Invalid project');
+      const manifest:ProjectManifest=JSON.parse(await manifestFile.async('string'));
+      if(manifest.version!==1)throw new Error('Unsupported project');
+      const unpack=async(entry:ProjectPhoto)=>{
+        const asset=zip.file(entry.asset);if(!asset)throw new Error('Missing photo');
+        const {asset:_,fileName,fileType,...state}=entry;
+        const restoredFile=new File([await asset.async('blob')],fileName,{type:fileType});
+        return restorePhoto({...state,file:restoredFile});
+      };
+      const restoredPhotos=await Promise.all(manifest.photos.map(unpack));
+      const restoredReference=manifest.standaloneReference?await unpack(manifest.standaloneReference):undefined;
+      photos.forEach(photo=>URL.revokeObjectURL(photo.url));
+      if(standaloneReference)URL.revokeObjectURL(standaloneReference.url);
+      setPhotos(restoredPhotos);setStandaloneReference(restoredReference);setReference(manifest.reference);
+      setRatio(manifest.ratio);setCustom(manifest.custom);setGuides(manifest.guides);
+      setGuideColor(manifest.guideColor);setGuideOpacity(manifest.guideOpacity);
+      setActivePhoto(restoredPhotos[0]?.id);undoStack.current=[];setUndoCount(0);
+      setAutoMessage(`Проект «${manifest.name}» открыт`);
+    }catch{
+      setAutoMessage('Не удалось открыть файл проекта');
+    }
+    if(projectFileRef.current)projectFileRef.current.value='';
+    setTimeout(()=>setAutoMessage(undefined),2800);
+  };
   const update=(id:string,change:Partial<Photo>)=>setPhotos(ps=>ps.map(p=>p.id===id?{...p,...change}:p));
   const remove=(id:string)=>setPhotos(ps=>{const hit=ps.find(p=>p.id===id);if(hit)URL.revokeObjectURL(hit.url);return ps.filter(p=>p.id!==id)});
   const removeSelected=()=>{
@@ -359,10 +419,11 @@ function App(){
       <button className="primary" onClick={()=>fileRef.current?.click()}>＋ Добавить фото</button>
       <div className="auto-crop-control"><select aria-label="Шаблон автокадрирования" value={autoPreset} onChange={e=>setAutoPreset(e.target.value as AutoPreset)}><option value="face">Портрет лица</option><option value="kst">КСТ · по грудь</option><option value="crs">ЦРС · по грудь</option></select><button disabled={!photos.length} title="Кадрировать выделенные фотографии по выбранному шаблону" onClick={autoCrop}>◎ Автокадр</button></div>
       <input ref={fileRef} hidden multiple type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>e.target.files&&addFiles(e.target.files)}/>
+      <input ref={projectFileRef} hidden type="file" accept=".portrait-project,.zip,application/zip" onChange={e=>openProject(e.target.files?.[0])}/>
       <label>Формат <select value={ratio.label} onChange={e=>{const r=ratios.find(x=>x.label===e.target.value);setRatio(r||{label:'Свой',...custom})}}>{ratios.map(r=><option key={r.label}>{r.label}</option>)}<option>Свой</option></select></label>
       {ratio.label==='Свой'&&<span className="inline"><input type="number" value={custom.w} onChange={e=>{const w=+e.target.value;setCustom(c=>({...c,w}));setRatio(r=>({...r,w}))}}/> × <input type="number" value={custom.h} onChange={e=>{const h=+e.target.value;setCustom(c=>({...c,h}));setRatio(r=>({...r,h}))}}/></span>}
       <label>Колонки <input type="range" min="2" max="7" value={columns} onChange={e=>setColumns(+e.target.value)}/><b>{columns}</b></label>
-      <span className="spacer"/><button className="icon delete-button" disabled={!selectedCount} title={selectedCount?`Удалить выбранные (${selectedCount})`:'Нет выбранных фотографий'} aria-label={selectedCount?`Удалить выбранные фотографии: ${selectedCount}`:'Удалить выбранные фотографии'} onClick={removeSelected}>🗑</button><button className="icon undo-button" disabled={!undoCount} title="Отменить последнее изменение (Ctrl+Z)" aria-label="Отменить последнее изменение" onClick={undoLast}>↶</button><button className={cleanGrid?'icon active-tool':'icon'} title={cleanGrid?'Показать подписи и инструменты':'Оставить только фотографии'} onClick={toggleCleanGrid}>▦</button><button className={showGuides?'icon active-tool':'icon'} title={showGuides?'Скрыть направляющие':'Показать направляющие'} onClick={()=>setShowGuides(x=>!x)}>⌗</button><button className={sidebarOpen?'icon active-tool':'icon'} title={sidebarOpen?'Скрыть правую панель':'Показать правую панель'} onClick={()=>setSidebarOpen(x=>!x)}>☷</button><button className="icon" onClick={()=>setDark(x=>!x)}>{dark?'☀':'☾'}</button>
+      <span className="spacer"/><button className="icon project-button" title="Открыть проект" aria-label="Открыть проект" onClick={()=>projectFileRef.current?.click()}>📂</button><button className="icon project-button" disabled={!photos.length&&!standaloneReference} title="Сохранить проект" aria-label="Сохранить проект" onClick={saveProject}>💾</button><button className="icon delete-button" disabled={!selectedCount} title={selectedCount?`Удалить выбранные (${selectedCount})`:'Нет выбранных фотографий'} aria-label={selectedCount?`Удалить выбранные фотографии: ${selectedCount}`:'Удалить выбранные фотографии'} onClick={removeSelected}>🗑</button><button className="icon undo-button" disabled={!undoCount} title="Отменить последнее изменение (Ctrl+Z)" aria-label="Отменить последнее изменение" onClick={undoLast}>↶</button><button className={cleanGrid?'icon active-tool':'icon'} title={cleanGrid?'Показать подписи и инструменты':'Оставить только фотографии'} onClick={toggleCleanGrid}>▦</button><button className={showGuides?'icon active-tool':'icon'} title={showGuides?'Скрыть направляющие':'Показать направляющие'} onClick={()=>setShowGuides(x=>!x)}>⌗</button><button className={sidebarOpen?'icon active-tool':'icon'} title={sidebarOpen?'Скрыть правую панель':'Показать правую панель'} onClick={()=>setSidebarOpen(x=>!x)}>☷</button><button className="icon" onClick={()=>setDark(x=>!x)}>{dark?'☀':'☾'}</button>
       <button className="primary" disabled={!photos.length||progress!==null} onClick={exportAll}>{progress===null?'Экспорт ZIP':`${Math.round(progress)}%`}</button>
     </header>
     {autoMessage&&<div className="auto-toast">{autoMessage}</div>}
