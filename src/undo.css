@@ -297,6 +297,58 @@
   text-align: center;
 }
 
+.workspace.sidebar-collapsed {
+  grid-template-columns: minmax(0, 1fr) 52px;
+}
+
+aside.collapsed {
+  width: 52px;
+  padding: 54px 7px 10px;
+  overflow: visible;
+}
+
+aside.collapsed section {
+  display: none;
+}
+
+.sidebar-toggle {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  left: 10px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  font-size: 22px;
+}
+
+.sidebar-rail {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+
+aside.collapsed .sidebar-rail {
+  display: flex;
+}
+
+.sidebar-rail button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 19px;
+}
+
+.sidebar-rail button:hover {
+  background: var(--surface);
+  color: var(--accent);
+}
+
 .preview-name {
   position: absolute;
   right: 0;
