@@ -13,7 +13,7 @@ type PhotoTransform = Pick<Photo,'id'|'zoom'|'x'|'y'|'rotation'|'allowGaps'>;
 type AutoPreset = 'face'|'kst'|'crs';
 type Photo = {
   id: string; file: File; url: string; image: HTMLImageElement; width: number; height: number;
-  zoom: number; x: number; y: number; rotation: number; selected: boolean; allowGaps?: boolean;
+  zoom: number; x: number; y: number; rotation: number; selected: boolean; allowGaps?: boolean; derivedFrom?: string;
 };
 type StoredPhoto = Omit<Photo,'url'|'image'|'width'|'height'>;
 type StoredSession = {
@@ -396,7 +396,7 @@ function App(){
       const generatedFile=new File([compositeBlob],`${baseName}_AI.jpg`,{type:'image/jpeg'});
       const generated=await new Promise<Photo>((resolve,reject)=>{
         const url=URL.createObjectURL(generatedFile),imageElement=new Image();
-        imageElement.onload=()=>resolve({id:uid(),file:generatedFile,url,image:imageElement,width:imageElement.naturalWidth,height:imageElement.naturalHeight,zoom:1,x:0,y:0,rotation:0,selected:true});
+        imageElement.onload=()=>resolve({id:uid(),file:generatedFile,url,image:imageElement,width:imageElement.naturalWidth,height:imageElement.naturalHeight,zoom:1,x:0,y:0,rotation:0,selected:true,derivedFrom:photo.id});
         imageElement.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Invalid result'))};imageElement.src=url;
       });
       setPhotos(items=>{const index=items.findIndex(item=>item.id===photo.id);return items.flatMap((item,itemIndex)=>itemIndex===index?[{...item,selected:false},generated]:[item])});
@@ -442,7 +442,7 @@ function App(){
     const baseName=photo.file.name.replace(/\.[^.]+$/,''),file=new File([blob],`${baseName}_фон.jpg`,{type:'image/jpeg'});
     const generated=await new Promise<Photo>((resolve,reject)=>{
       const url=URL.createObjectURL(file),imageElement=new Image();
-      imageElement.onload=()=>resolve({id:uid(),file,url,image:imageElement,width:imageElement.naturalWidth,height:imageElement.naturalHeight,zoom:1,x:0,y:0,rotation:0,selected:true});
+      imageElement.onload=()=>resolve({id:uid(),file,url,image:imageElement,width:imageElement.naturalWidth,height:imageElement.naturalHeight,zoom:1,x:0,y:0,rotation:0,selected:true,derivedFrom:photo.id});
       imageElement.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Invalid local fill'))};imageElement.src=url;
     });
     setPhotos(items=>{const index=items.findIndex(item=>item.id===photo.id);return items.flatMap((item,itemIndex)=>itemIndex===index?[{...item,selected:false},generated]:[item])});
@@ -562,7 +562,8 @@ function App(){
   const download=(blob:Blob,name:string)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   const referencePhoto=standaloneReference || photos.find(p=>p.id===reference) || photos[0];
   const selectedCount=photos.filter(p=>p.selected).length;
-  const filteredPhotos=photos.filter(photo=>photoFilter==='gaps'?photoHasGaps(photo,ratio):photoFilter==='low'?(()=>{const size=geometry(photo,ratio);return size.width<min.w||size.height<min.h})():true);
+  const gapSourceIds=new Set(photos.filter(photo=>photoHasGaps(photo,ratio)).map(photo=>photo.id));
+  const filteredPhotos=photos.filter(photo=>photoFilter==='gaps'?(photoHasGaps(photo,ratio)||!!photo.derivedFrom&&gapSourceIds.has(photo.derivedFrom)):photoFilter==='low'?(()=>{const size=geometry(photo,ratio);return size.width<min.w||size.height<min.h})():true);
   const filteredSelectedCount=filteredPhotos.filter(photo=>photo.selected).length;
   const editablePhotos=photos.filter(p=>p.id!==referencePhoto?.id);
   const activeEditableIndex=editablePhotos.findIndex(p=>p.id===activePhoto);
