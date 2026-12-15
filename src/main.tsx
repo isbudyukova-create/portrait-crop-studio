@@ -35,7 +35,23 @@ const geometry = (p: Photo, ratio: Ratio) => {
   return { width: Math.max(1,Math.floor(maxW/p.zoom)), height: Math.max(1,Math.floor(maxH/p.zoom)) };
 };
 const clamp = (n:number,a:number,b:number) => Math.min(b,Math.max(a,n));
-const loadGuidePresets=():GuidePreset[]=>{try{return JSON.parse(localStorage.getItem('portrait-guide-presets')||'[]')}catch{return[]}};
+const builtInGuidePresets:GuidePreset[]=[{
+  id:'built-in-preset-1',
+  name:'Пресет 1',
+  guides:[
+    {id:'preset-1-top',axis:'y',position:7},
+    {id:'preset-1-eyes',axis:'y',position:24},
+    {id:'preset-1-center',axis:'y',position:50},
+  ],
+  color:'#5eead4',
+  opacity:.5,
+}];
+const loadGuidePresets=():GuidePreset[]=>{
+  try{
+    const saved:GuidePreset[]=JSON.parse(localStorage.getItem('portrait-guide-presets')||'[]');
+    return [...builtInGuidePresets,...saved.filter(item=>!builtInGuidePresets.some(preset=>preset.id===item.id))];
+  }catch{return builtInGuidePresets}
+};
 const sessionDb=()=>new Promise<IDBDatabase>((resolve,reject)=>{
   const request=indexedDB.open('portrait-crop-studio',1);
   request.onupgradeneeded=()=>request.result.createObjectStore('session');
