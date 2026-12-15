@@ -515,6 +515,11 @@ function App(){
   };
   const exportAll=async()=>{
     const targets=photos.filter(p=>p.selected); if(!targets.length)return;
+    if(targets.length===1){
+      setProgress(0);
+      const photo=targets[0],blob=await renderBlob(photo),base=photo.file.name.replace(/\.[^.]+$/,'');
+      setProgress(100);download(blob,`${base}.${format==='jpeg'?'jpg':format}`);setProgress(null);return;
+    }
     setProgress(0); const zip=new JSZip();
     for(let i=0;i<targets.length;i++){const p=targets[i], blob=await renderBlob(p);const base=p.file.name.replace(/\.[^.]+$/,'');zip.file(`${base}.${format==='jpeg'?'jpg':format}`,blob);setProgress((i+1)/targets.length*80)}
     const blob=await zip.generateAsync({type:'blob'},m=>setProgress(80+m.percent*.2));
@@ -544,7 +549,7 @@ function App(){
       {ratio.label==='Свой'&&<span className="inline"><input type="number" value={custom.w} onChange={e=>{const w=+e.target.value;setCustom(c=>({...c,w}));setRatio(r=>({...r,w}))}}/> × <input type="number" value={custom.h} onChange={e=>{const h=+e.target.value;setCustom(c=>({...c,h}));setRatio(r=>({...r,h}))}}/></span>}
       <label>Колонки <input type="range" min="2" max="7" value={columns} onChange={e=>setColumns(+e.target.value)}/><b>{columns}</b></label>
       <span className="spacer"/><button className="icon project-button" title="Открыть проект" aria-label="Открыть проект" onClick={()=>projectFileRef.current?.click()}>📂</button><button className="icon project-button" disabled={!photos.length&&!standaloneReference} title="Сохранить проект" aria-label="Сохранить проект" onClick={saveProject}>💾</button><button className="icon delete-button" disabled={!selectedCount} title={selectedCount?`Удалить выбранные (${selectedCount})`:'Нет выбранных фотографий'} aria-label={selectedCount?`Удалить выбранные фотографии: ${selectedCount}`:'Удалить выбранные фотографии'} onClick={removeSelected}>🗑</button><button className="icon undo-button" disabled={!undoCount} title="Отменить последнее изменение (Ctrl+Z)" aria-label="Отменить последнее изменение" onClick={undoLast}>↶</button><button className={cleanGrid?'icon active-tool':'icon'} title={cleanGrid?'Показать подписи и инструменты':'Оставить только фотографии'} onClick={toggleCleanGrid}>▦</button><button className={showGuides?'icon active-tool':'icon'} title={showGuides?'Скрыть направляющие':'Показать направляющие'} onClick={()=>setShowGuides(x=>!x)}>⌗</button><button className={sidebarOpen?'icon active-tool':'icon'} title={sidebarOpen?'Скрыть правую панель':'Показать правую панель'} onClick={()=>setSidebarOpen(x=>!x)}>☷</button><button className="icon" onClick={()=>setDark(x=>!x)}>{dark?'☀':'☾'}</button>
-      <button className="primary" disabled={!photos.length||progress!==null} onClick={exportAll}>{progress===null?'Экспорт ZIP':`${Math.round(progress)}%`}</button>
+      <button className="primary" disabled={!selectedCount||progress!==null} onClick={exportAll}>{progress===null?(selectedCount===1?'Скачать фото':'Экспорт ZIP'):`${Math.round(progress)}%`}</button>
     </header>
     {autoMessage&&<div className="auto-toast">{autoMessage}</div>}
     <div className={sidebarOpen?'workspace':'workspace sidebar-hidden'}>
