@@ -131,6 +131,10 @@
   font-size: 11px;
 }
 
+.frame.allow-gaps {
+  background: #fff;
+}
+
 .card,
 .reference-large,
 .reference {

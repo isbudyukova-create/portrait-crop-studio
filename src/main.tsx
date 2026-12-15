@@ -32,7 +32,8 @@ const geometry = (p: Photo, ratio: Ratio) => {
   const d = oriented(p); const ar = ratio.w/ratio.h;
   let maxW = d.w, maxH = maxW/ar;
   if (maxH > d.h) { maxH=d.h; maxW=maxH*ar; }
-  return { width: Math.max(1,Math.floor(maxW/p.zoom)), height: Math.max(1,Math.floor(maxH/p.zoom)) };
+  const effectiveZoom=Math.max(1,p.zoom);
+  return { width: Math.max(1,Math.floor(maxW/effectiveZoom)), height: Math.max(1,Math.floor(maxH/effectiveZoom)) };
 };
 const clamp = (n:number,a:number,b:number) => Math.min(b,Math.max(a,n));
 const builtInGuidePresets:GuidePreset[]=[{
@@ -400,15 +401,15 @@ function PhotoCard({p,active,setActive,checkpoint,ratio,guides,showGuides,guideC
  const d=oriented(p), ar=ratio.w/ratio.h, displayScale=Math.max(1/d.w,(1/ar)/d.h);
  const renderedW=d.w*displayScale*p.zoom, renderedH=d.h*displayScale*ar*p.zoom;
  const maxX=Math.max(0,renderedW-1), maxY=Math.max(0,renderedH-1);
- const setZoom=(zoom:number)=>update(p.id,{zoom,x:clamp(p.x,p.allowGaps?-2:-Math.max(0,d.w*displayScale*zoom-1),p.allowGaps?2:Math.max(0,d.w*displayScale*zoom-1)),y:clamp(p.y,p.allowGaps?-2:-Math.max(0,d.h*displayScale*ar*zoom-1),p.allowGaps?2:Math.max(0,d.h*displayScale*ar*zoom-1))});
+ const setZoom=(zoom:number)=>{const allowGaps=zoom<1||p.allowGaps;update(p.id,{zoom,allowGaps,x:clamp(p.x,allowGaps?-2:-Math.max(0,d.w*displayScale*zoom-1),allowGaps?2:Math.max(0,d.w*displayScale*zoom-1)),y:clamp(p.y,allowGaps?-2:-Math.max(0,d.h*displayScale*ar*zoom-1),allowGaps?2:Math.max(0,d.h*displayScale*ar*zoom-1))})};
  const onMove=(e:React.PointerEvent)=>{if(!drag.current||!frame.current)return;const r=frame.current.getBoundingClientRect();update(p.id,{x:clamp(drag.current.ox+(e.clientX-drag.current.x)/(r.width/2),p.allowGaps?-2:-maxX,p.allowGaps?2:maxX),y:clamp(drag.current.oy+(e.clientY-drag.current.y)/(r.height/2),p.allowGaps?-2:-maxY,p.allowGaps?2:maxY)})};
- return <article className={active?'card active-photo':'card'} onPointerDown={e=>setActive(p.id,{ctrl:e.ctrlKey||e.metaKey,shift:e.shiftKey})} onWheel={e=>{e.preventDefault();checkpoint(false);setZoom(clamp(p.zoom*(e.deltaY>0?.94:1.06),1,5))}}>
+ return <article className={active?'card active-photo':'card'} onPointerDown={e=>setActive(p.id,{ctrl:e.ctrlKey||e.metaKey,shift:e.shiftKey})} onWheel={e=>{e.preventDefault();checkpoint(false);setZoom(clamp(p.zoom*(e.deltaY>0?.94:1.06),.25,5))}}>
    <div ref={frame} className={p.allowGaps?'frame allow-gaps':'frame'} style={{aspectRatio:`${ratio.w}/${ratio.h}`}} onPointerDown={e=>{checkpoint();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);drag.current={x:e.clientX,y:e.clientY,ox:p.x,oy:p.y}}} onPointerMove={onMove} onPointerUp={()=>drag.current=null}>
      <img draggable={false} src={p.url} style={{left:`${50+p.x*50}%`,top:`${50+p.y*50}%`,width:`${p.width*displayScale*100*p.zoom}%`,height:`${p.height*displayScale*ar*100*p.zoom}%`,transform:`translate(-50%,-50%) rotate(${p.rotation}deg)`}}/>
      {showGuides&&guides.map(guide=><div key={guide.id} className={`guide ${guide.axis}`} style={{[guide.axis==='x'?'left':'top']:`${guide.position}%`,background:guideColor,opacity:guideOpacity}} onPointerDown={e=>{e.stopPropagation();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(e.buttons&&frame.current){const r=frame.current.getBoundingClientRect();setGuide(guide.id,clamp(guide.axis==='x'?(e.clientX-r.left)/r.width*100:(e.clientY-r.top)/r.height*100,0,100))}}}/>) }
    </div>
    <div className="meta"><div><b title={p.file.name}>{p.file.name}</b><span>{p.width} × {p.height} px</span><strong className={bad?'warn':''}>{bad?'⚠ ':''}{g.width} × {g.height} px</strong></div><button onClick={()=>remove(p.id)}>×</button></div>
-   <div className="controls"><input type="range" min="1" max="5" step=".01" value={p.zoom} onPointerDown={()=>checkpoint()} onChange={e=>setZoom(+e.target.value)}/></div>
+   <div className="controls"><input type="range" min=".25" max="5" step=".01" value={p.zoom} onPointerDown={()=>checkpoint()} onChange={e=>setZoom(+e.target.value)}/></div>
  </article>
 }
 createRoot(document.getElementById('root')!).render(<App/>);
