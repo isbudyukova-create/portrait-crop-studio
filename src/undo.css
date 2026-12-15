@@ -279,6 +279,10 @@
   background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
+.grid .card.active-photo {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 .preview-content .reference-large {
   border: 0;
 }
