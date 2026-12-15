@@ -314,8 +314,8 @@ function App(){
     if(aiBusy)return;
     setAiBusy(photo.id);setAutoMessage('Magnific: подготовка кадра…');
     try{
-      const unit=Math.max(16,Math.floor(Math.sqrt(1_500_000/(ratio.w*ratio.h))/16)*16);
-      const width=ratio.w*unit,height=ratio.h*unit;
+      const outputSize=geometry(photo,ratio);
+      const width=outputSize.width,height=outputSize.height;
       const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
       const ctx=canvas.getContext('2d')!;
       const d=oriented(photo),base=Math.max(width/d.w,height/d.h)*photo.zoom;
@@ -371,8 +371,8 @@ function App(){
     }
   };
   const fillLocally=async(photo:Photo)=>{
-    const unit=Math.max(16,Math.floor(Math.sqrt(1_500_000/(ratio.w*ratio.h))/16)*16);
-    const width=ratio.w*unit,height=ratio.h*unit;
+    const outputSize=geometry(photo,ratio);
+    const width=outputSize.width,height=outputSize.height;
     const source=document.createElement('canvas');source.width=width;source.height=height;
     const sourceContext=source.getContext('2d')!;
     const d=oriented(photo),base=Math.max(width/d.w,height/d.h)*photo.zoom;
@@ -396,9 +396,8 @@ function App(){
     if(right<width-1&&bottom<height-1)bg.drawImage(source,right,bottom,1,1,right+1,bottom+1,width-right-1,height-bottom-1);
     const output=document.createElement('canvas');output.width=width;output.height=height;
     const outputContext=output.getContext('2d')!;
-    outputContext.filter=`blur(${Math.max(8,Math.round(unit*.035))}px)`;
-    outputContext.drawImage(background,-20,-20,width+40,height+40);
-    outputContext.filter='none';outputContext.drawImage(source,0,0);
+    outputContext.drawImage(background,0,0);
+    outputContext.drawImage(source,0,0);
     const blob=await new Promise<Blob>((resolve,reject)=>output.toBlob(value=>value?resolve(value):reject(new Error('Local fill failed')),'image/jpeg',.96));
     const baseName=photo.file.name.replace(/\.[^.]+$/,''),file=new File([blob],`${baseName}_фон.jpg`,{type:'image/jpeg'});
     const generated=await new Promise<Photo>((resolve,reject)=>{
