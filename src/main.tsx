@@ -389,10 +389,11 @@ function App(){
     sourceContext.drawImage(photo.image,-photo.width/2,-photo.height/2);
     const pixels=sourceContext.getImageData(0,0,width,height).data;
     let left=width,right=-1,top=height,bottom=-1;
-    for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(pixels[(y*width+x)*4+3]>8){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)}
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(pixels[(y*width+x)*4+3]>250){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)}
     if(right<left||(!left&&!top&&right===width-1&&bottom===height-1)){setAutoMessage('В этом кадре нет пустых полей');setTimeout(()=>setAutoMessage(undefined),1800);return}
     const background=document.createElement('canvas');background.width=width;background.height=height;
     const bg=background.getContext('2d')!,contentWidth=right-left+1,contentHeight=bottom-top+1;
+    bg.fillStyle='#fff';bg.fillRect(0,0,width,height);
     bg.drawImage(source,left,top,contentWidth,contentHeight,left,top,contentWidth,contentHeight);
     if(left)bg.drawImage(source,left,top,1,contentHeight,0,top,left,contentHeight);
     if(right<width-1)bg.drawImage(source,right,top,1,contentHeight,right+1,top,width-right-1,contentHeight);
@@ -404,6 +405,7 @@ function App(){
     if(right<width-1&&bottom<height-1)bg.drawImage(source,right,bottom,1,1,right+1,bottom+1,width-right-1,height-bottom-1);
     const output=document.createElement('canvas');output.width=width;output.height=height;
     const outputContext=output.getContext('2d')!;
+    outputContext.fillStyle='#fff';outputContext.fillRect(0,0,width,height);
     outputContext.drawImage(background,0,0);
     outputContext.drawImage(source,0,0);
     const blob=await new Promise<Blob>((resolve,reject)=>output.toBlob(value=>value?resolve(value):reject(new Error('Local fill failed')),'image/jpeg',.96));
