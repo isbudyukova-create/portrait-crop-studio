@@ -391,23 +391,24 @@ function App(){
     let left=width,right=-1,top=height,bottom=-1;
     for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(pixels[(y*width+x)*4+3]>250){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)}
     if(right<left||(!left&&!top&&right===width-1&&bottom===height-1)){setAutoMessage('В этом кадре нет пустых полей');setTimeout(()=>setAutoMessage(undefined),1800);return}
-    const background=document.createElement('canvas');background.width=width;background.height=height;
-    const bg=background.getContext('2d')!,contentWidth=right-left+1,contentHeight=bottom-top+1;
-    bg.fillStyle='#fff';bg.fillRect(0,0,width,height);
-    bg.drawImage(source,left,top,contentWidth,contentHeight,left,top,contentWidth,contentHeight);
-    if(left)bg.drawImage(source,left,top,1,contentHeight,0,top,left,contentHeight);
-    if(right<width-1)bg.drawImage(source,right,top,1,contentHeight,right+1,top,width-right-1,contentHeight);
-    if(top)bg.drawImage(source,left,top,contentWidth,1,left,0,contentWidth,top);
-    if(bottom<height-1)bg.drawImage(source,left,bottom,contentWidth,1,left,bottom+1,contentWidth,height-bottom-1);
-    if(left&&top)bg.drawImage(source,left,top,1,1,0,0,left,top);
-    if(right<width-1&&top)bg.drawImage(source,right,top,1,1,right+1,0,width-right-1,top);
-    if(left&&bottom<height-1)bg.drawImage(source,left,bottom,1,1,0,bottom+1,left,height-bottom-1);
-    if(right<width-1&&bottom<height-1)bg.drawImage(source,right,bottom,1,1,right+1,bottom+1,width-right-1,height-bottom-1);
     const output=document.createElement('canvas');output.width=width;output.height=height;
     const outputContext=output.getContext('2d')!;
-    outputContext.fillStyle='#fff';outputContext.fillRect(0,0,width,height);
-    outputContext.drawImage(background,0,0);
-    outputContext.drawImage(source,0,0);
+    const filled=new Uint8ClampedArray(pixels);
+    const copyPixel=(from:number,to:number)=>{filled[to]=filled[from];filled[to+1]=filled[from+1];filled[to+2]=filled[from+2];filled[to+3]=255};
+    let firstFilledRow=-1,lastFilledRow=-1;
+    for(let y=0;y<height;y++){
+      let first=-1,last=-1;
+      for(let x=0;x<width;x++)if(pixels[(y*width+x)*4+3]>250){if(first<0)first=x;last=x}
+      if(first<0)continue;
+      if(firstFilledRow<0)firstFilledRow=y;lastFilledRow=y;
+      const firstOffset=(y*width+first)*4,lastOffset=(y*width+last)*4;
+      for(let x=0;x<first;x++)copyPixel(firstOffset,(y*width+x)*4);
+      for(let x=last+1;x<width;x++)copyPixel(lastOffset,(y*width+x)*4);
+    }
+    const copyRow=(fromY:number,toY:number)=>filled.copyWithin(toY*width*4,fromY*width*4,(fromY+1)*width*4);
+    for(let y=0;y<firstFilledRow;y++)copyRow(firstFilledRow,y);
+    for(let y=lastFilledRow+1;y<height;y++)copyRow(lastFilledRow,y);
+    outputContext.putImageData(new ImageData(filled,width,height),0,0);
     const blob=await new Promise<Blob>((resolve,reject)=>output.toBlob(value=>value?resolve(value):reject(new Error('Local fill failed')),'image/jpeg',.96));
     const baseName=photo.file.name.replace(/\.[^.]+$/,''),file=new File([blob],`${baseName}_фон.jpg`,{type:'image/jpeg'});
     const generated=await new Promise<Photo>((resolve,reject)=>{
