@@ -1,0 +1,138 @@
+.undo-button {
+  min-width: 42px;
+  font-size: 18px;
+}
+
+.undo-button:disabled {
+  cursor: not-allowed;
+  opacity: .4;
+}
+
+.delete-button {
+  min-width: 42px;
+  font-size: 16px;
+}
+
+.delete-button:not(:disabled) {
+  border-color: #ef693d;
+  color: #ef693d;
+}
+
+.delete-button:disabled {
+  cursor: not-allowed;
+  opacity: .4;
+}
+
+.reference-upload {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.reference-drop {
+  cursor: pointer;
+}
+
+.reference {
+  position: relative;
+  touch-action: none;
+}
+
+.reference > img {
+  display: block;
+}
+
+.reference-guide {
+  z-index: 3;
+  box-shadow: 0 0 0 1px #0004;
+  touch-action: none;
+}
+
+.reference-guide.y {
+  left: 0;
+  width: 100%;
+  height: 1px;
+  cursor: ns-resize;
+}
+
+.reference-guide.x {
+  top: 0;
+  width: 1px;
+  height: 100%;
+  cursor: ew-resize;
+}
+
+.preset-picker {
+  position: relative;
+}
+
+.preset-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.preset-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 10px 24px #0006;
+}
+
+.preset-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+}
+
+.preset-option + .preset-option {
+  border-top: 1px solid var(--line);
+}
+
+.preset-option.active,
+.preset-option:hover {
+  background: var(--surface);
+}
+
+.preset-name,
+.preset-delete {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.preset-name {
+  overflow: hidden;
+  padding: 9px 10px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-delete {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.preset-delete:hover {
+  color: #ef693d;
+}
+
+.preset-empty {
+  padding: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.card,
+.reference-large,
+.reference {
+  border-radius: 2px;
+}

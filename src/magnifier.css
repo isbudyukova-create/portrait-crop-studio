@@ -1,0 +1,214 @@
+.compare-magnifier {
+  position: fixed;
+  left: 18px;
+  bottom: 14px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 238px;
+  padding: 6px 8px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 35px #0005;
+  backdrop-filter: blur(12px);
+}
+
+.compare-magnifier button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+}
+
+.compare-magnifier input {
+  flex: 1;
+  min-width: 80px;
+}
+
+.compare-magnifier b {
+  width: 32px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.magnifier-icon {
+  font-size: 17px;
+  color: var(--accent);
+  transform: rotate(-20deg);
+}
+
+.card.selected {
+  box-shadow: 0 8px 22px #0000000a;
+}
+
+.reference-large {
+  border-color: transparent;
+}
+
+.workspace.sidebar-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.active-tool {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.card.active-photo {
+  box-shadow: 0 0 0 1px var(--accent), 0 8px 22px #00000012;
+}
+
+.reference-select {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.clean-grid .grid .meta,
+.clean-grid .grid .controls {
+  display: none;
+}
+
+.clean-grid .grid .card,
+.clean-grid .grid .card.active-photo {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.auto-toast {
+  position: fixed;
+  top: 78px;
+  left: 50%;
+  z-index: 50;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  color: white;
+  background: #111d;
+  border: 1px solid #ffffff22;
+  border-radius: 9px;
+  box-shadow: 0 8px 30px #0005;
+  font-size: 12px;
+}
+
+.auto-crop-control {
+  display: flex;
+  align-items: stretch;
+}
+
+.auto-crop-control select {
+  max-width: 145px;
+  border-radius: 7px 0 0 7px;
+}
+
+.auto-crop-control button {
+  border-left: 0;
+  border-radius: 0 7px 7px 0;
+  white-space: nowrap;
+}
+
+header {
+  height: 54px;
+  padding: 0 16px;
+  gap: 10px;
+}
+
+header button,
+header select,
+header label,
+header input {
+  font-size: 12px;
+}
+
+header button {
+  padding: 6px 9px;
+}
+
+header .primary {
+  padding: 8px 12px;
+}
+
+header .icon {
+  min-width: 34px;
+  height: 34px;
+  padding: 5px;
+  font-size: 15px;
+}
+
+.view-switch button {
+  padding: 6px 8px;
+}
+
+.workspace {
+  min-height: calc(100vh - 54px);
+}
+
+aside {
+  top: 54px;
+  height: calc(100vh - 54px);
+}
+
+.auto-toast {
+  top: 64px;
+}
+
+.frame.allow-gaps {
+  background: #fff;
+}
+
+.selection-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+button.danger {
+  color: #fff;
+  background: #d94b42;
+  border-color: #d94b42;
+}
+
+button.danger:hover {
+  background: #bd3932;
+}
+
+.guide-presets,
+.guide-save {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.guide-presets select,
+.guide-save input {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+}
+
+.guide-presets button {
+  padding-inline: 9px;
+}
+
+.guide-save input {
+  padding: 7px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.guide-save button {
+  font-size: 11px;
+}
+
+@media (max-width: 650px) {
+  .compare-magnifier {
+    left: 10px;
+    transform: none;
+    bottom: 10px;
+    width: 238px;
+  }
+}
