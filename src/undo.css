@@ -200,7 +200,11 @@
 .preview-viewport {
   overflow: hidden;
   width: 100%;
+  cursor: grab;
+  touch-action: none;
 }
+
+.preview-viewport:active { cursor: grabbing; }
 
 .preview-zoom-layer {
   width: 100%;
