@@ -40,6 +40,11 @@ const geometry = (p: Photo, ratio: Ratio) => {
   const effectiveZoom=Math.max(1,p.zoom);
   return { width: Math.max(1,Math.floor(maxW/effectiveZoom)), height: Math.max(1,Math.floor(maxH/effectiveZoom)) };
 };
+const photoHasGaps=(p:Photo,ratio:Ratio)=>{
+  const d=oriented(p),ar=ratio.w/ratio.h,scale=Math.max(1/d.w,(1/ar)/d.h);
+  const renderedW=d.w*scale*p.zoom,renderedH=d.h*scale*ar*p.zoom;
+  return .5+p.x/2-renderedW/2>0||.5+p.y/2-renderedH/2>0||.5+p.x/2+renderedW/2<1||.5+p.y/2+renderedH/2<1;
+};
 const clamp = (n:number,a:number,b:number) => Math.min(b,Math.max(a,n));
 const builtInGuidePresets:GuidePreset[]=[{
   id:'built-in-preset-1',
@@ -517,11 +522,11 @@ function App(){
     const targets=photos.filter(p=>p.selected); if(!targets.length)return;
     if(targets.length===1){
       setProgress(0);
-      const photo=targets[0],blob=await renderBlob(photo),base=photo.file.name.replace(/\.[^.]+$/,'');
-      setProgress(100);download(blob,`${base}.${format==='jpeg'?'jpg':format}`);setProgress(null);return;
+      const photo=targets[0],blob=await renderBlob(photo),base=photo.file.name.replace(/\.[^.]+$/,''),marked=photoHasGaps(photo,ratio)&&!base.startsWith('!')?`!${base}`:base;
+      setProgress(100);download(blob,`${marked}.${format==='jpeg'?'jpg':format}`);setProgress(null);return;
     }
     setProgress(0); const zip=new JSZip();
-    for(let i=0;i<targets.length;i++){const p=targets[i], blob=await renderBlob(p);const base=p.file.name.replace(/\.[^.]+$/,'');zip.file(`${base}.${format==='jpeg'?'jpg':format}`,blob);setProgress((i+1)/targets.length*80)}
+    for(let i=0;i<targets.length;i++){const p=targets[i], blob=await renderBlob(p);const base=p.file.name.replace(/\.[^.]+$/,''),marked=photoHasGaps(p,ratio)&&!base.startsWith('!')?`!${base}`:base;zip.file(`${marked}.${format==='jpeg'?'jpg':format}`,blob);setProgress((i+1)/targets.length*80)}
     const blob=await zip.generateAsync({type:'blob'},m=>setProgress(80+m.percent*.2));
     download(blob,'portrait-crops.zip');setProgress(null);
   };
@@ -589,7 +594,7 @@ function PhotoCard({p,active,setActive,checkpoint,ratio,guides,showGuides,guideC
  const frame=React.useRef<HTMLDivElement>(null), drag=React.useRef<{x:number;y:number;ox:number;oy:number}|null>(null); const g=geometry(p,ratio); const bad=(g.width < min.w)||(g.height < min.h);
  const d=oriented(p), ar=ratio.w/ratio.h, displayScale=Math.max(1/d.w,(1/ar)/d.h);
  const renderedW=d.w*displayScale*p.zoom, renderedH=d.h*displayScale*ar*p.zoom;
- const hasGaps=.5+p.x/2-renderedW/2>0||.5+p.y/2-renderedH/2>0||.5+p.x/2+renderedW/2<1||.5+p.y/2+renderedH/2<1;
+ const hasGaps=photoHasGaps(p,ratio);
  const maxX=Math.max(0,renderedW-1), maxY=Math.max(0,renderedH-1);
  const setZoom=(zoom:number)=>{const allowGaps=zoom<1||p.allowGaps;update(p.id,{zoom,allowGaps,x:clamp(p.x,allowGaps?-2:-Math.max(0,d.w*displayScale*zoom-1),allowGaps?2:Math.max(0,d.w*displayScale*zoom-1)),y:clamp(p.y,allowGaps?-2:-Math.max(0,d.h*displayScale*ar*zoom-1),allowGaps?2:Math.max(0,d.h*displayScale*ar*zoom-1))})};
  const onMove=(e:React.PointerEvent)=>{if(!drag.current||!frame.current)return;const r=frame.current.getBoundingClientRect();update(p.id,{x:clamp(drag.current.ox+(e.clientX-drag.current.x)/(r.width/2),p.allowGaps?-2:-maxX,p.allowGaps?2:maxX),y:clamp(drag.current.oy+(e.clientY-drag.current.y)/(r.height/2),p.allowGaps?-2:-maxY,p.allowGaps?2:maxY)})};
